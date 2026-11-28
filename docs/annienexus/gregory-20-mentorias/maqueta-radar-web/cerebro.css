@@ -17,3 +17,16 @@
 .drow b.r{color:var(--bear)} .drow b.o{color:var(--warn)} .drow b.g{color:var(--bull)} .drow b.n{color:var(--flat)}
 .flipline{display:grid;gap:6px;font-size:.88rem}
 #cquad{width:100%;height:auto;display:block}
+/* Sin huecos: las filas incompletas se estiran hasta ocupar todo el ancho */
+.cards{display:flex!important;flex-wrap:wrap;gap:12px;align-items:stretch}
+.cards>.card{flex:1 1 250px}
+.famgrid{display:flex!important;flex-wrap:wrap;gap:8px}
+.famgrid>.fg{flex:1 1 150px}
+.route{display:flex!important;flex-wrap:wrap;gap:8px}
+.route>li{flex:1 1 170px}
+.mini{display:flex!important;flex-wrap:wrap;gap:8px}
+.mini>div{flex:1 1 140px}
+.tally{display:flex!important;flex-wrap:wrap;gap:10px}
+.tally>.box{flex:1 1 150px}
+.route li{display:flex}
+.route li a{flex:1;height:auto!important;min-height:0!important}

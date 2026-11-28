@@ -415,6 +415,11 @@ h1{font-weight:600}
       <span class="lbl">Régimen · últimos 12 meses</span>
       <svg id="cquad" viewBox="0 0 300 200" role="img" aria-label="Cuadrante de régimen: boom inflacionario desplazándose hacia estanflación"></svg>
     </div>
+    <div class="cpanel flipline">
+      <span class="lbl">Qué cambiaría la tesis</span>
+      <p><span class="pill bear">Confirmaría</span> CLI G7 girando a la baja · XLF/XLP en −10 · curva 10Y−2Y en 0 · subsidios subiendo 3 semanas.</p>
+      <p><span class="pill bull">Anularía</span> PCE bajo su media · 2Y girando a la baja · impulso de amplitud 20→90 · XLY/XLP sobre sus dos EMA.</p>
+    </div>
   </div>
   <div class="brainstage" id="brainstage">
     <canvas id="brain" role="img" aria-label="Cerebro 3D de la economía. Cuerpo naranja: boom inflacionario con tensión. Cuatro venas rojas, una naranja, una verde y una gris."></canvas>
@@ -436,11 +441,6 @@ h1{font-weight:600}
       <button data-ch="6" class="fb"><i style="background:var(--flat)"></i>Sentimiento<small>miedo sin capitulación</small></button>
     </div>
     <div class="cpanel" id="famdetail" aria-live="polite"></div>
-    <div class="cpanel flipline">
-      <span class="lbl">Qué cambiaría la tesis</span>
-      <p><span class="pill bear">Confirmaría</span> CLI G7 girando a la baja · XLF/XLP en −10 · curva 10Y−2Y en 0 · subsidios subiendo 3 semanas.</p>
-      <p><span class="pill bull">Anularía</span> PCE bajo su media · 2Y girando a la baja · impulso de amplitud 20→90 · XLY/XLP sobre sus dos EMA.</p>
-    </div>
   </div>
 </section>
 <script>
@@ -466,7 +466,7 @@ showFamily(0);
 let prevView=null;
 function route(){
   const v=location.hash==='#cerebro'?'cerebro':'radar';
-  if(prevView&&prevView!==v) window.scrollTo(0,0); prevView=v;
+  if((prevView&&prevView!==v)||(!prevView&&(location.hash==='#radar'||location.hash==='#cerebro'))) requestAnimationFrame(()=>window.scrollTo(0,0)); prevView=v;
   document.getElementById('radar').hidden=v!=='radar'; document.getElementById('cerebro').hidden=v!=='cerebro';
   document.getElementById('subbar').hidden=v!=='radar';
   document.querySelectorAll('.tabs a[data-view]').forEach(a=>a.classList.toggle('on',a.dataset.view===v));
@@ -484,6 +484,41 @@ route();
  svg.innerHTML=o})();
 });
 </script>
+<style>
+.cview{position:relative;min-height:calc(100vh - 60px);display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(280px,340px);gap:14px;max-width:1500px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 24px;align-items:start}
+@media (max-width:1100px){.cview{grid-template-columns:1fr}}
+.cview .brainstage{aspect-ratio:auto;height:calc(100vh - 110px);min-height:420px;position:sticky;top:70px;border:0;background:radial-gradient(ellipse at 50% 45%,#122029 0%,#07090b 72%)}
+@media (max-width:1100px){.cview .brainstage{height:58vh;position:relative;top:0;order:-1}}
+.cpanel{background:rgba(16,20,24,.92);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;min-width:0}
+.cpanel .lbl{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cstate b{display:block;font-size:1.35rem;color:var(--warn);line-height:1.2}
+.thesis p{font-size:.95rem}
+.thesis p+p{margin-top:2px}
+.ccol{display:grid;gap:12px;min-width:0}
+#famdetail h3{font-size:1.05rem}
+.drow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.drow:last-child{border-bottom:0}
+.drow b{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:.95rem;text-align:right}
+.drow span{font-size:.9rem}
+.drow small{grid-column:1/-1;color:var(--muted);font-size:.8rem}
+.drow b.r{color:var(--bear)} .drow b.o{color:var(--warn)} .drow b.g{color:var(--bull)} .drow b.n{color:var(--flat)}
+.flipline{display:grid;gap:6px;font-size:.88rem}
+#cquad{width:100%;height:auto;display:block}
+/* Sin huecos: las filas incompletas se estiran hasta ocupar todo el ancho */
+.cards{display:flex!important;flex-wrap:wrap;gap:12px;align-items:stretch}
+.cards>.card{flex:1 1 250px}
+.famgrid{display:flex!important;flex-wrap:wrap;gap:8px}
+.famgrid>.fg{flex:1 1 150px}
+.route{display:flex!important;flex-wrap:wrap;gap:8px}
+.route>li{flex:1 1 170px}
+.mini{display:flex!important;flex-wrap:wrap;gap:8px}
+.mini>div{flex:1 1 140px}
+.tally{display:flex!important;flex-wrap:wrap;gap:10px}
+.tally>.box{flex:1 1 150px}
+.route li{display:flex}
+.route li a{flex:1;height:auto!important;min-height:0!important}
+
+</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from "three";
@@ -590,6 +625,26 @@ let started=false;
 window.startBrain=()=>{if(!started){started=true;start();}};
 if(location.hash==="#cerebro")window.startBrain();
 
+</script>
+
+<script>
+/* Reparte las tarjetas en filas equilibradas: nunca deja una tarjeta sola ni huecos */
+(function(){
+  const SETS=[['.cards',250,12],['.famgrid',150,8],['.route',170,8],['.mini',140,8],['.tally',150,10]];
+  function balance(){
+    SETS.forEach(([sel,minW,gap])=>document.querySelectorAll(sel).forEach(box=>{
+      const kids=[...box.children].filter(k=>!k.hidden); const n=kids.length; if(!n) return;
+      const w=box.clientWidth; if(!w) return;
+      const maxCols=Math.max(1,Math.floor((w+gap)/(minW+gap)));
+      const rows=Math.ceil(n/Math.min(maxCols,n)); const cols=Math.ceil(n/rows);
+      kids.forEach(k=>{k.style.flex=`1 1 calc((100% - ${(cols-1)*gap}px) / ${cols})`; k.style.maxWidth=`calc((100% - ${(cols-1)*gap}px) / ${cols} + ${cols>1?0:0}px)`;});
+      // la última fila puede tener menos: que se estiren solo si faltan columnas
+      const last=n%cols; if(last){ kids.slice(n-last).forEach(k=>{k.style.maxWidth='none';}); }
+    }));
+  }
+  addEventListener('DOMContentLoaded',()=>{balance(); new ResizeObserver(balance).observe(document.body);});
+  addEventListener('hashchange',()=>setTimeout(balance,50));
+})();
 </script>
 
 
