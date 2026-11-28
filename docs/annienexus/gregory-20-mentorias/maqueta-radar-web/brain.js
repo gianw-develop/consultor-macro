@@ -93,13 +93,11 @@ async function start() {
       if (motion) frame = requestAnimationFrame(render);
     }
     controls.addEventListener("change", () => { if (!frame) frame = requestAnimationFrame(render); });
-    document.querySelectorAll("#famlist .fb").forEach(b => b.addEventListener("click", () => {
-      state.channel = +b.dataset.ch; paint();
-      document.querySelectorAll("#famlist .fb").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-      if (!frame) frame = requestAnimationFrame(render);
-    }));
-    document.querySelector('#famlist .fb[data-ch="0"]').setAttribute("aria-pressed", "true");
+    window.addEventListener("family", ev => { state.channel = ev.detail; paint(); if (!frame) frame = requestAnimationFrame(render); });
+    state.channel = window.currentFamily ?? 0; paint();
     status.hidden = true; frame = requestAnimationFrame(render);
   } catch (e) { status.textContent = "No se pudo cargar el cerebro 3D en este dispositivo."; console.error(e); }
 }
-start();
+let started=false;
+window.startBrain=()=>{if(!started){started=true;start();}};
+if(location.hash==="#cerebro")window.startBrain();

@@ -1,0 +1,753 @@
+<meta charset="utf-8">
+<title>Radar Cazador · AWNexus</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: ruta vertical de 8 paradas; barra superior fija con el progreso; cada parada = pregunta, respuesta corta, tarjetas de indicadores con ⓘ. */
+:root{
+  --bg:#07090b; --panel:#101418; --ink:#f0f2f4; --muted:#a3b2be; --line:#2a3640; --soft:#151b20;
+  --amber:#ffad33; --amber-soft:#33250e;
+  --bull:#56dba0; --bull-soft:#11281f; --bear:#ff7c83; --bear-soft:#351719; --warn:#f5a13a; --warn-soft:#30230f; --flat:#81aabc; --flat-soft:#18232a;
+  --f-display:"IBM Plex Sans Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.6}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--panel);border-bottom:1px solid var(--line)}
+.bar-in{max-width:820px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.brand{font-family:var(--f-mono);font-size:.76rem;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);font-weight:600}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dots a{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);font-family:var(--f-mono);font-size:.75rem;color:var(--muted);text-decoration:none;background:var(--bg)}
+.dots a.on{background:var(--amber);border-color:var(--amber);color:var(--panel);font-weight:600}
+.wrap{max-width:820px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 72px;display:grid;gap:56px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:clamp(1.9rem,6vw,2.6rem)}
+h2{font-size:clamp(1.35rem,4.5vw,1.7rem)}
+h3{font-size:1rem}
+p{margin:0}
+.eyebrow{font-family:var(--f-mono);font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);font-weight:600}
+.muted{color:var(--muted)}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.stop{display:grid;gap:16px;scroll-margin-top:72px}
+.answer{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;gap:8px}
+.answer .lbl{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.answer p.big{font-size:1.12rem;font-weight:500}
+.pill{display:inline-block;font-family:var(--f-mono);font-size:.72rem;font-weight:600;letter-spacing:.03em;padding:2px 9px;border-radius:99px;white-space:nowrap;vertical-align:middle}
+.bear{background:var(--bear-soft);color:var(--bear)} .bull{background:var(--bull-soft);color:var(--bull)} .warn{background:var(--warn-soft);color:var(--warn)} .flat{background:var(--flat-soft);color:var(--flat)}
+.cards{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:8px;align-content:start;min-width:0;border-left:4px solid var(--flat)}
+.card.c-bear{border-left-color:var(--bear)} .card.c-bull{border-left-color:var(--bull)} .card.c-warn{border-left-color:var(--warn)}
+.chead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.chead h3{font-family:var(--f-body);font-weight:600;font-size:.95rem}
+.info{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--soft);color:var(--amber);font-family:var(--f-display);font-weight:700;font-size:.9rem;cursor:pointer;line-height:1}
+.info[aria-expanded="true"]{background:var(--amber);color:var(--panel);border-color:var(--amber)}
+.info:focus-visible,.dots a:focus-visible,.next:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.val{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.val .now{font-family:var(--f-display);font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.val .prev{font-family:var(--f-mono);font-size:.8rem;color:var(--muted)}
+.spark{width:100%;height:46px;display:block}
+.today{font-size:.9rem}
+.upd{font-family:var(--f-mono);font-size:.72rem;color:var(--muted)}
+.heat{width:100%;border-collapse:collapse;font-size:.88rem;min-width:420px}
+.heat th,.heat td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.heat th:first-child,.heat td:first-child{text-align:left}
+.heat th{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.heat td.cell{font-family:var(--f-mono);font-weight:600}
+.scroll{overflow-x:auto}
+.explain[hidden]{display:none}
+.explain{background:var(--soft);border-radius:8px;padding:12px 14px;font-size:.9rem;display:grid;gap:6px}
+.explain dl{margin:0;display:grid;gap:6px}
+.explain dt{font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--amber)}
+.explain dd{margin:0}
+.take{border-top:1px dashed var(--line);padding-top:12px;display:grid;gap:6px}
+.take b{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}
+.next{justify-self:start;font-family:var(--f-mono);font-size:.82rem;color:var(--amber);text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:6px 14px;background:var(--panel)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;min-width:0}
+.compass{width:100%;max-width:520px;justify-self:center;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.85rem;color:var(--muted)}
+.tally{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tally .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.tally .n{font-family:var(--f-display);font-size:2rem;font-weight:700;line-height:1}
+.fams{display:grid;gap:8px}
+.fam{display:flex;justify-content:space-between;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;flex-wrap:wrap}
+.fam span:first-child{font-weight:600}
+.agenda{display:grid;gap:10px}
+.ev{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:8px}
+.ev .when{font-family:var(--f-mono);font-size:.8rem;color:var(--amber);font-weight:600}
+.ev ul{margin:0;padding-left:1.1rem;display:grid;gap:4px;font-size:.92rem}
+.hero{display:grid;gap:14px}
+.route{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.route li a{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;text-decoration:none;color:var(--ink);font-size:.9rem;height:100%}
+.route li a span.k{font-family:var(--f-mono);color:var(--amber);font-weight:600}
+.foot{font-size:.85rem;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.mini div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.88rem}
+.mini .mono{font-size:1.05rem;font-weight:600;display:block}
+@media (prefers-reduced-motion: no-preference){html{scroll-behavior:smooth}}
+
+.appbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:rgba(7,9,11,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.appbar-in,.bar-in.sub{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:8px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.bar-in.sub{justify-content:space-between;border-top:1px solid var(--line);padding-block:6px}
+.appbar .logo{height:22px;width:auto}
+.appbar .tabs{display:flex;gap:16px;font-family:var(--f-mono);font-size:.8rem;color:var(--muted);flex-wrap:wrap}
+.appbar .tabs .on{color:var(--amber);border-bottom:2px solid var(--amber);padding-bottom:3px}
+.livebadge{margin-left:auto;font-family:var(--f-mono);font-size:.7rem;color:var(--bull);border:1px solid rgba(86,219,160,.35);border-radius:6px;padding:3px 8px}
+.livebadge::before{content:"● "}
+.wrap{max-width:1180px}
+.hero2{display:grid;gap:18px}
+.brainrow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:16px}
+@media (max-width:860px){.brainrow{grid-template-columns:1fr}}
+.brainstage{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#0f1a20 0%,#07090b 70%);aspect-ratio:16/11;min-height:300px;max-width:100%}
+.brainstage canvas{width:100%;height:100%;display:block;touch-action:none}
+.bstate{position:absolute;left:14px;top:12px;display:grid;gap:2px;pointer-events:none}
+.bstate span{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.bstate b{font-size:1.15rem;color:var(--warn)}
+.bstatus{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:var(--f-mono);font-size:.8rem;color:var(--muted);margin:0}
+.bhint{position:absolute;left:14px;bottom:10px;font-family:var(--f-mono);font-size:.66rem;color:var(--muted);pointer-events:none}
+.side{display:grid;gap:12px;align-content:start;min-width:0}
+.meter{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.meter span{height:12px;border-radius:3px}
+.meter .r{background:var(--bear)} .meter .o{background:var(--warn)} .meter .g{background:var(--bull)} .meter .n{background:#3b4a55}
+.famlist{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:4px}
+.famlist .grp{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;margin:6px 0 0}
+.bear-t{color:var(--bear)} .warn-t{color:var(--warn)} .bull-t{color:var(--bull)} .flat-t{color:var(--flat)}
+.fb{display:grid;grid-template-columns:12px 1fr;gap:2px 10px;align-items:center;text-align:left;background:transparent;border:1px solid transparent;border-radius:8px;padding:6px 8px;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.fb i{width:10px;height:10px;border-radius:50%;display:block;grid-row:span 2}
+.fb small{grid-column:2;font-weight:400;color:var(--muted);font-size:.82rem}
+.fb:hover,.fb[aria-pressed="true"]{border-color:var(--line);background:var(--soft)}
+.fb:focus-visible{outline:2px solid var(--amber);outline-offset:1px}
+h1{font-weight:600}
+.appbar .tabs a{color:var(--muted);text-decoration:none}
+.appbar .tabs a.on{color:var(--amber);border-bottom:2px solid var(--amber);padding-bottom:3px}
+.appbar .tabs a.dim{opacity:.6}
+.view[hidden],.bar-in.sub[hidden]{display:none!important}
+.vrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px}
+@media (max-width:860px){.vrow{grid-template-columns:1fr}}
+.famgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-content:start}
+.fg{display:grid;grid-template-columns:10px 1fr;gap:0 8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--ink);text-decoration:none;font-weight:600}
+.fg i{width:9px;height:9px;border-radius:50%;grid-row:span 2}
+.fg small{grid-column:2;font-weight:400;color:var(--muted);font-size:.8rem}
+.fg.r i{background:var(--bear)} .fg.o i{background:var(--warn)} .fg.g i{background:var(--bull)} .fg.n i{background:var(--flat)}
+.fg.r{border-left:3px solid var(--bear)} .fg.o{border-left:3px solid var(--warn)} .fg.g{border-left:3px solid var(--bull)} .fg.n{border-left:3px solid var(--flat)}
+.cview{position:relative;min-height:calc(100vh - 60px);display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(280px,340px);gap:14px;max-width:1500px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 24px;align-items:start}
+@media (max-width:1100px){.cview{grid-template-columns:1fr}}
+.cview .brainstage{aspect-ratio:auto;height:calc(100vh - 110px);min-height:420px;position:sticky;top:70px;border:0;background:radial-gradient(ellipse at 50% 45%,#122029 0%,#07090b 72%)}
+@media (max-width:1100px){.cview .brainstage{height:58vh;position:relative;top:0;order:-1}}
+.cpanel{background:rgba(16,20,24,.92);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;min-width:0}
+.cpanel .lbl{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cstate b{display:block;font-size:1.35rem;color:var(--warn);line-height:1.2}
+.thesis p{font-size:.95rem}
+.thesis p+p{margin-top:2px}
+.ccol{display:grid;gap:12px;min-width:0}
+#famdetail h3{font-size:1.05rem}
+.drow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.drow:last-child{border-bottom:0}
+.drow b{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:.95rem;text-align:right}
+.drow span{font-size:.9rem}
+.drow small{grid-column:1/-1;color:var(--muted);font-size:.8rem}
+.drow b.r{color:var(--bear)} .drow b.o{color:var(--warn)} .drow b.g{color:var(--bull)} .drow b.n{color:var(--flat)}
+.flipline{display:grid;gap:6px;font-size:.88rem}
+#cquad{width:100%;height:auto;display:block}
+
+@media (max-width:600px){.bar-in.sub .brand{display:none}.famlist{grid-template-columns:1fr 1fr}.famlist .grp{grid-column:1/-1}.fb small{font-size:.75rem}}
+</style>
+
+<header class="appbar"><div class="appbar-in">
+  <svg class="logo" viewBox="-5 -6 590 208" fill="none" role="img" aria-label="AWNexus"><path fill="#2dbbea" d="M212 190 291 54H321L242 190Z"/><path fill="#f1f7f8" d="M0 190 108 5Q111 0 117 0H124Q130 0 133 6L232 190H205L118 22 13 190Z"/><path fill="#f1f7f8" d="M64 116H166L172 126H59Z"/><path fill="#f1f7f8" d="M179 54H204Q210 54 213 60L275 180H286L376 6Q379 0 385 0H406L311 184Q308 190 301 190H266Q259 190 256 184Z"/><path d="M422 190V5H425L562 185V0" fill="none" stroke="#f1f7f8" stroke-width="22"/></svg>
+  <nav class="tabs" aria-label="Secciones"><a href="#radar" data-view="radar">Radar Cazador</a><a href="#cerebro" data-view="cerebro">Cerebro</a><a href="#radar" class="dim" title="Se mantiene la calculadora actual">Calculadora</a></nav>
+  <span class="livebadge">EN VIVO · ejemplo</span>
+</div>
+<div class="bar-in sub" id="subbar">
+  <span class="brand">Radar Cazador · EE. UU.</span>
+  <nav class="dots" aria-label="Secciones del radar">
+    <a href="#p1">1</a><a href="#p2">2</a><a href="#p3">3</a><a href="#p4">4</a><a href="#p5">5</a><a href="#p6">6</a><a href="#p7">7</a><a href="#p8">8</a>
+  </nav>
+</div></header>
+
+<main class="wrap view" id="radar">
+
+<section class="hero2" id="inicio">
+  <div class="titlerow">
+    <div>
+      <div class="eyebrow">Radar Cazador · Estados Unidos</div>
+      <h1>Salud de la economía</h1>
+      <p class="muted">Actualizado al cierre de Nueva York del viernes 27-nov-2026 · próximo dato: subsidios por desempleo, jueves 3-dic</p>
+    </div>
+  </div>
+  <div class="vrow">
+    <div class="answer">
+      <span class="lbl">Veredicto del radar</span>
+      <p class="big"><span class="pill bear">Sesgo bajista</span> <span class="pill warn">Sin confirmar</span></p>
+      <div class="meter" aria-label="4 familias en contra, 1 en alerta, 1 a favor, 1 neutral"><span class="r"></span><span class="r"></span><span class="r"></span><span class="r"></span><span class="o"></span><span class="g"></span><span class="n"></span></div>
+      <p class="mono" style="font-size:.78rem;color:var(--muted)">4 de 7 en contra · umbral de anticipación: 5 con el CLI del G7</p>
+      <p class="mono" style="font-size:.78rem"><a href="#cerebro" style="color:var(--amber)">Ver la tesis en el cerebro →</a></p>
+    </div>
+    <div class="famgrid">
+      <a href="#p2" class="fg r"><i></i>Inflación<small>PCE acelerando</small></a>
+      <a href="#p2" class="fg r"><i></i>Bonos y Fed<small>descuenta subidas</small></a>
+      <a href="#p4" class="fg r"><i></i>Sectores<small>lidera lo defensivo</small></a>
+      <a href="#p6" class="fg r"><i></i>Precio<small>bajo EMA 50 y 200</small></a>
+      <a href="#p3" class="fg o"><i></i>Crecimiento<small>G7 sube; G20 gira</small></a>
+      <a href="#p5" class="fg g"><i></i>Amplitud<small>las 493 aguantan</small></a>
+      <a href="#p6" class="fg n"><i></i>Sentimiento<small>miedo sin capitulación</small></a>
+    </div>
+  </div>
+  <div class="answer">
+    <span class="lbl">Hoy en tres frases</span>
+    <p>1. La economía de EE. UU. sigue creciendo, pero la inflación vuelve a acelerar y la Fed va a subir tipos el 9 de diciembre.</p>
+    <p>2. El mercado ya lo descuenta: caen los gigantes de la IA, el dinero se va a lo defensivo y el S&amp;P rebota por debajo de sus medias.</p>
+    <p>3. Sesgo bajista, todavía sin confirmar: faltan que el CLI del G7 gire a la baja y que los subsidios por desempleo empiecen a subir.</p>
+  </div>
+  <ol class="route">
+    <li><a href="#p1"><span class="k">1</span>Cuadrante de régimen</a></li>
+    <li><a href="#p2"><span class="k">2</span>¿Qué va a hacer la Fed?</a></li>
+    <li><a href="#p3"><span class="k">3</span>¿La economía aguanta?</a></li>
+    <li><a href="#p4"><span class="k">4</span>¿Hacia dónde va el dinero?</a></li>
+    <li><a href="#p5"><span class="k">5</span>La cuerda</a></li>
+    <li><a href="#p6"><span class="k">6</span>¿Qué dice el precio?</a></li>
+    <li><a href="#p7"><span class="k">7</span>El recuento</a></li>
+    <li><a href="#p8"><span class="k">8</span>Agenda del cazador</a></li>
+  </ol>
+</section>
+
+<!-- PARADA 1 -->
+<section class="stop" id="p1">
+  <div class="eyebrow">1 / 8 · Régimen macro</div>
+  <h2>Cuadrante de régimen: ¿en qué fase del ciclo estamos?</h2>
+  <div class="answer">
+    <span class="lbl">Respuesta corta</span>
+    <p class="big"><span class="pill warn">Boom inflacionario</span>, desplazándose hacia <span class="pill bear">Estanflación</span>.</p>
+    <p>El punto está arriba a la derecha: la economía crece y la inflación sube. Pero la estela se mueve hacia la izquierda, porque el crecimiento pierde impulso mientras la inflación acelera.</p>
+  </div>
+  <div class="panel">
+    <div class="chead"><h3>Cuadrante de régimen, últimos 12 meses</h3><button class="info" aria-expanded="false" aria-controls="x-brujula" aria-label="Qué es el cuadrante de régimen">i</button></div>
+    <div class="explain" id="x-brujula" hidden><dl>
+      <dt>Qué es</dt><dd>El cuadrante de régimen macro: cruza la dirección del crecimiento con la dirección de la inflación. La economía suele recorrer los cuatro regímenes en orden, en meses o años.</dd>
+      <dt>Cómo se mide aquí</dt><dd>Eje horizontal: cuánto ha cambiado el CLI del G7 en 3 meses (a la derecha, crece). Eje vertical: el PCE frente a su media de 10 meses (arriba, la inflación acelera).</dd>
+      <dt>Los cuatro regímenes y la postura AWNexus</dt><dd><b>Boom desinflacionario</b> (abajo a la derecha): crecimiento al alza con inflación a la baja; la fase de mayor exposición. <b>Boom inflacionario</b> (arriba a la derecha): crecimiento e inflación al alza; seguir comprado con cuidado. <b>Estanflación</b> (arriba a la izquierda): inflación alta y crecimiento débil; tomar beneficios y reducir largos. <b>Recesión deflacionaria</b> (abajo a la izquierda): caen el crecimiento y la inflación; liquidez y esperar el suelo.</dd>
+    </dl></div>
+    <svg class="compass" id="compass" viewBox="0 0 520 400" role="img" aria-label="Cuadrante de régimen: el punto actual está en Boom inflacionario, moviéndose hacia Estanflación"></svg>
+    <div class="legend"><span>● hoy (octubre)</span><span>○ meses anteriores</span><span>Riesgo sugerido en esta zona: <b>moderado, sin apalancamiento agresivo</b></span></div>
+  </div>
+  <div class="take"><b>Lo que te llevas</b><p>En esta fase se puede seguir comprado, pero con cuidado y sin apalancamiento agresivo. La pregunta del mes es si el punto cruza a la izquierda, hacia Estanflación. Si lo hace, toca reducir largos.</p></div>
+  <a class="next" href="#p2">Siguiente: ¿qué va a hacer la Fed? ↓</a>
+</section>
+
+<!-- PARADA 2 -->
+<section class="stop" id="p2">
+  <div class="eyebrow">2 / 8 · Inflación y Fed</div>
+  <h2>¿Qué va a hacer la Fed?</h2>
+  <div class="answer">
+    <span class="lbl">Respuesta corta</span>
+    <p class="big"><span class="pill bear">Subir tipos</span> el miércoles 9 de diciembre, y probablemente más veces.</p>
+    <p>La inflación acelera por tercer mes seguido y el bono a 2 años ya cotiza 61 puntos básicos por encima del tipo de la Fed. Cuando la Fed sube, el dinero se encarece y el Nasdaq es el que más sufre.</p>
+  </div>
+  <div class="cards" id="cards-p2"></div>
+  <div class="take"><b>Lo que te llevas</b><p>Para la bolsa, la inflación es hoy la variable dominante. Mientras el PCE siga por encima de su media, la Fed no ayuda.</p></div>
+  <a class="next" href="#p3">Siguiente: ¿la economía aguanta? ↓</a>
+</section>
+
+<!-- PARADA 3 -->
+<section class="stop" id="p3">
+  <div class="eyebrow">3 / 8 · Crecimiento</div>
+  <h2>¿La economía aguanta?</h2>
+  <div class="answer">
+    <span class="lbl">Respuesta corta</span>
+    <p class="big"><span class="pill bull">Sí, todavía</span>, pero los indicadores adelantados empiezan a agrietarse.</p>
+    <p>Los datos que miden el presente están bien: PIB fuerte, empleo y subsidios en mínimos. Los que miran adelante empiezan a fallar: permisos de construcción, confianza del consumidor, crédito y el CLI del G20.</p>
+  </div>
+  <h3 class="muted">Adelantados: avisan con meses de antelación</h3>
+  <div class="cards" id="cards-p3"></div>
+  <h3 class="muted">Coincidentes: confirman lo que ya está pasando</h3>
+  <div class="mini" id="mini-p3"></div>
+  <div class="take"><b>Lo que te llevas</b><p>Los dos indicadores clave de diciembre son el CLI del G7 (hacia el día 9) y la media de 4 semanas de los subsidios (cada jueves). Si giran los dos, la lectura pasa de «posible» a «probable».</p></div>
+  <a class="next" href="#p4">Siguiente: ¿hacia dónde va el dinero? ↓</a>
+</section>
+
+<!-- PARADA 4 -->
+<section class="stop" id="p4">
+  <div class="eyebrow">4 / 8 · Sectores</div>
+  <h2>¿Hacia dónde va el dinero?</h2>
+  <div class="answer">
+    <span class="lbl">Respuesta corta</span>
+    <p class="big"><span class="pill bear">A lo defensivo y al value</span>. Cuando el dinero se refugia, la tendencia suele ser bajista.</p>
+    <p>El consumo básico (XLP) le gana al discrecional (XLY), el ciclo de los industriales es negativo y el Dow aguanta mejor que el Nasdaq.</p>
+  </div>
+  <div class="cards" id="cards-p4"></div>
+  <h3 class="muted">Mapa de sectores: dónde está el dinero</h3>
+  <div class="panel"><div class="scroll"><table class="heat" id="heat"><thead><tr><th>Sector</th><th>1 mes</th><th>3 meses</th><th>Desde el techo del S&amp;P</th></tr></thead><tbody></tbody></table></div>
+  <p class="muted" style="font-size:.85rem">Ordenado por 3 meses. Arriba, lo defensivo (consumo básico, salud); abajo, tecnología. Así se ve una rotación hacia la protección.</p></div>
+  <h3 class="muted">Apetito por riesgo y refugios</h3>
+  <div class="cards" id="cards-p4b"></div>
+  <div class="take"><b>Lo que te llevas</b><p>La regla del −10 está a medias: XLI llegó a −14,4 el 6 de noviembre, pero XLF no pasó de −7,7. Si XLF toca −10, sería la confirmación total: cerrar compras.</p></div>
+  <a class="next" href="#p5">Siguiente: ¿cuántos tiran de la cuerda? ↓</a>
+</section>
+
+<!-- PARADA 5 -->
+<section class="stop" id="p5">
+  <div class="eyebrow">5 / 8 · La Cuerda</div>
+  <h2>La cuerda: ¿cuántos tiran del mercado?</h2>
+  <div class="answer">
+    <span class="lbl">Respuesta corta</span>
+    <p class="big"><span class="pill warn">Los gigantes soltaron la cuerda</span>; el resto aguanta, por ahora.</p>
+    <p>Desde el techo del 6 de octubre, las Magníficas 7 caen de media un 9,7 % y las otras 493 suben un 3,4 %. El índice baja por los grandes, no porque caiga todo el mercado.</p>
+  </div>
+  <div class="cards">
+    <div class="card c-warn">
+      <div class="chead"><h3>Magníficas 7 frente a las otras 493</h3><button class="info" aria-expanded="false" aria-controls="x-m7" aria-label="Qué mide">i</button></div>
+      <div class="explain" id="x-m7" hidden><dl><dt>Qué mide</dt><dd>La media de cada grupo desde el máximo del S&amp;P. El S&amp;P pondera por tamaño: Apple, Microsoft, Nvidia, Amazon, Alphabet, Meta y Tesla pesan muchísimo, así que pueden mover el índice aunque las demás vayan al revés.</dd><dt>Cómo lo leemos</dt><dd>Mirar debajo de la superficie del índice: si pocas empresas explican el movimiento, el índice es frágil.</dd></dl></div>
+      <svg class="spark" id="sp-m7" style="height:90px" viewBox="0 0 300 90" role="img" aria-label="Barras: Magníficas 7 −9,7 %, otras 493 +3,4 %, S&P ponderado −6,5 %, S&P equiponderado +2,8 %"></svg>
+      <p class="today">Nvidia −37 %, Alphabet −21 %, Meta −15 %. El S&amp;P normal cae un 6,5 %; el equiponderado, donde todas pesan igual, sube un 2,8 %.</p>
+    </div>
+    <div class="card c-bull">
+      <div class="chead"><h3>Mínimos y máximos de 1 año, por semana</h3><button class="info" aria-expanded="false" aria-controls="x-hl" aria-label="Qué mide">i</button></div>
+      <div class="explain" id="x-hl" hidden><dl><dt>Qué mide</dt><dd>Cuántas acciones del S&amp;P 500 marcan su precio más alto (o más bajo) de las últimas 52 semanas en cada semana.</dd><dt>Por qué importa</dt><dd>Si el índice sube mientras crecen los mínimos, la subida es de pocos. En la semana del 2 de octubre, a 4 días del máximo histórico, había 147 mínimos y solo 41 máximos: ese fue el aviso.</dd><dt>Cada cuánto</dt><dd>Diario; aquí sumado por semanas.</dd></dl></div>
+      <svg class="spark" id="sp-hl" style="height:90px" viewBox="0 0 300 90" role="img" aria-label="Barras semanales de nuevos máximos y mínimos"></svg>
+      <p class="today">Esta semana: <b class="mono">67</b> máximos y <b class="mono">7</b> mínimos. Si los mínimos vuelven a pasar de 100, el daño se estaría contagiando.</p>
+    </div>
+    <div class="card c-bear">
+      <div class="chead"><h3>Dow 30: quién explica la caída</h3><button class="info" aria-expanded="false" aria-controls="x-dow" aria-label="Qué mide">i</button></div>
+      <div class="explain" id="x-dow" hidden><dl><dt>Qué mide</dt><dd>El Dow pondera por precio: una acción cara pesa más. Calculamos cuántos puntos aporta cada empresa desde el techo del 5 de agosto. La lista de 30 está verificada contra el índice oficial, incluido el cambio de junio (entró Alphabet, salió Verizon).</dd><dt>Por qué importa</dt><dd>Caterpillar (industria) y Goldman Sachs (banca) son termómetros del ciclo económico.</dd></dl></div>
+      <div class="val"><span class="now">−3.574</span><span class="prev">puntos desde el 5-ago</span></div>
+      <p class="today">Caterpillar resta <b class="mono">1.838</b> y Goldman Sachs <b class="mono">1.471</b>: el 92 % de la caída. La mediana de los 30 valores sube un 2,6 %.</p>
+    </div>
+    <div class="card c-bear">
+      <div class="chead"><h3>Nasdaq 100: normal frente a equiponderado</h3><button class="info" aria-expanded="false" aria-controls="x-qq" aria-label="Qué mide">i</button></div>
+      <div class="explain" id="x-qq" hidden><dl><dt>Qué mide</dt><dd>QQQ sigue al Nasdaq 100 ponderado por tamaño; QQEW, al mismo índice con todas las empresas pesando lo mismo. Si los dos caen igual, la caída es de todos.</dd></dl></div>
+      <div class="val"><span class="now">−14,3 %</span><span class="prev">equiponderado −14,1 %</span></div>
+      <p class="today">En el Nasdaq el daño es general: no solo caen los gigantes.</p>
+    </div>
+  </div>
+  <div class="take"><b>Lo que te llevas</b><p>Si las 493 aguantan, es una rotación lenta, como en 2000-2002. Si empiezan a soltar la cuerda (más mínimos, equiponderado a la baja) y el crédito sigue empeorando, se parecería a 2008.</p></div>
+  <a class="next" href="#p6">Siguiente: ¿qué dice el precio? ↓</a>
+</section>
+
+<!-- PARADA 6 -->
+<section class="stop" id="p6">
+  <div class="eyebrow">6 / 8 · Precio y miedo</div>
+  <h2>¿Qué dice el precio?</h2>
+  <div class="answer">
+    <span class="lbl">Respuesta corta</span>
+    <p class="big"><span class="pill bear">Rebote por debajo de las medias</span></p>
+    <p>El S&amp;P subió un 5,6 % esta semana, pero sigue por debajo de su EMA 50 y de su EMA 200. Mientras no recupere esas medias, lo tratamos como un rebote dentro de una caída.</p>
+  </div>
+  <div class="cards" id="cards-p6"></div>
+  <div class="take"><b>Lo que te llevas</b><p>Primera señal técnica de cambio: que el S&amp;P cierre por encima de su EMA 200 (7.355) y después de su EMA 50 (7.512).</p></div>
+  <a class="next" href="#p7">Siguiente: el recuento ↓</a>
+</section>
+
+<!-- PARADA 7 -->
+<section class="stop" id="p7">
+  <div class="eyebrow">7 / 8 · El recuento</div>
+  <h2>El recuento: ¿hay tendencia para cazar?</h2>
+  <div class="answer">
+    <span class="lbl">Veredicto</span>
+    <p class="big"><span class="pill bear">Sesgo bajista</span> · <span class="pill warn">sin confirmar</span></p>
+    <p>No hay combinación fija: contamos cuántas familias de señales empujan a cada lado. Hoy 4 de 7 están en contra. Faltan las de mayor peso en el método, el crecimiento (CLI G7) y el empleo, para pasar de «posible» a «probable».</p>
+  </div>
+  <div class="tally">
+    <div class="box"><div class="n" style="color:var(--bear)">4</div><div class="muted">familias en contra</div></div>
+    <div class="box"><div class="n" style="color:var(--warn)">1</div><div class="muted">en alerta</div></div>
+    <div class="box"><div class="n" style="color:var(--bull)">1</div><div class="muted">a favor</div></div>
+    <div class="box"><div class="n" style="color:var(--flat)">1</div><div class="muted">neutral</div></div>
+  </div>
+  <div class="fams">
+    <div class="fam"><span>Inflación</span><span class="pill bear">En contra · PCE acelerando</span></div>
+    <div class="fam"><span>Bonos y Fed</span><span class="pill bear">En contra · descuenta subidas</span></div>
+    <div class="fam"><span>Sectores</span><span class="pill bear">En contra · lidera lo defensivo</span></div>
+    <div class="fam"><span>Precio</span><span class="pill bear">En contra · bajo EMA 50 y 200</span></div>
+    <div class="fam"><span>Crecimiento</span><span class="pill warn">Alerta · G7 sube, G20 y adelantados giran</span></div>
+    <div class="fam"><span>Amplitud (la cuerda)</span><span class="pill bull">A favor · las 493 aguantan</span></div>
+    <div class="fam"><span>Sentimiento</span><span class="pill flat">Neutral · miedo sin capitulación</span></div>
+  </div>
+  <div class="panel">
+    <h3>Umbral de anticipación AWNexus</h3>
+    <p><b class="mono">4 de 7</b> familias en contra hoy. Si el CLI del G7, el indicador de más peso, gira a la baja en su publicación de diciembre, serían <b class="mono">5 de 7</b> con el principal incluido: suficiente para anticiparnos a una tendencia bajista y preparar la operativa.</p>
+    <p class="muted">Regla del CLI: un primer mes sin crecer es la alerta; un segundo mes cayendo, la confirmación.</p>
+  </div>
+  <div class="panel">
+    <h3>Qué cambiaría la lectura</h3>
+    <p><span class="pill bear">Hacia bajista confirmada</span> XLF/XLP toca −10 · la curva 10Y−2Y toca 0 · el CLI del G7 gira a la baja · los subsidios suben 3 semanas seguidas · los mínimos de 1 año pasan de 100.</p>
+    <p><span class="pill bull">Hacia alcista</span> el PCE vuelve bajo su media · el 2Y gira a la baja · el % de acciones sobre su media de 50 pasa de 20 a 90 · XLY/XLP recupera sus dos EMA.</p>
+  </div>
+  <div class="take"><b>Lo que te llevas</b><p>Según el método: nada de largos agresivos; preferir value frente a growth; tamaño pequeño y salida definida. La decisión de entrar es tuya.</p></div>
+  <a class="next" href="#p8">Siguiente: qué viene ↓</a>
+</section>
+
+<!-- PARADA 8 -->
+<section class="stop" id="p8">
+  <div class="eyebrow">8 / 8 · Agenda del cazador</div>
+  <h2>Agenda del cazador: qué viene y qué haremos</h2>
+  <p class="muted">Regla AWNexus: decidir hoy qué haremos con cada resultado. Decidir con la noticia encima es decidir con miedo o con euforia.</p>
+  <div class="agenda">
+    <div class="ev"><span class="when">Jueves 3 dic · y cada jueves</span><h3>Subsidios por desempleo</h3><ul><li>Si la media de 4 semanas sube 3 semanas seguidas → primer aviso de daño en el empleo; la familia de crecimiento pasa a rojo.</li><li>Si sigue cerca de 196.000 → el empleo aguanta; sin cambios.</li></ul></div>
+    <div class="ev"><span class="when">Viernes 4 dic · 14:30 (Madrid)</span><h3>Empleo de noviembre (BLS)</h3><ul><li>Fuerte (más de 150.000) con inflación alta → más subidas descontadas, el 2Y sube y el Nasdaq sufre.</li><li>Débil (menos de 50.000) con inflación alta → el régimen se acerca a Estanflación: reducir largos.</li></ul></div>
+    <div class="ev"><span class="when">Miércoles 9 dic</span><h3>Decisión de la Fed</h3><ul><li>+25 pb: ya descontado; importa el mensaje sobre 2027.</li><li>+50 pb: sorpresa dura → presión sobre los índices, sobre todo el Nasdaq.</li><li>Pausa: sorpresa → rebote, aunque con la inflación acelerando no cambiaría el fondo.</li></ul></div>
+    <div class="ev"><span class="when">Jueves 10 dic · 14:30 (Madrid)</span><h3>IPC de noviembre (BLS)</h3><ul><li>Por encima del 4,25 % (máximo de mayo) y sobre su media → alarma para cortos de varios meses, si otras familias acompañan.</li><li>Por debajo de su media de 10 meses → primer paso de la fórmula de compra.</li></ul></div>
+    <div class="ev"><span class="when">Segunda semana de dic · fecha por confirmar</span><h3>CLI de la OCDE (G7 y G20)</h3><ul><li>G7 girando a la baja → la señal de más peso del método; con el G20 ya cayendo, el crecimiento pasaría a rojo.</li><li>G7 sigue subiendo → la economía todavía sostiene la tesis alcista de fondo.</li></ul></div>
+    <div class="ev"><span class="when">Miércoles 23 dic · fecha de calendario externo</span><h3>PCE de noviembre y PIB (3.ª estimación)</h3><ul><li>Confirmará si la inflación favorita de la Fed sigue acelerando.</li></ul></div>
+    <div class="ev"><span class="when">Finales de enero</span><h3>Guías de inversión de las grandes de la IA</h3><ul><li>Si recortan → se activa la cadena del ciclo de capital: inversión, empleo, recesión.</li></ul></div>
+  </div>
+</section>
+
+<p class="foot">Maqueta con datos reales al 27-nov-2026: FRED (St. Louis Fed), OCDE, Yahoo Finance y cálculo propio sobre los componentes del S&amp;P 500 y del Dow. Fechas de diciembre: BLS (empleo e IPC), prensa (Fed); el CLI y el PCE están por confirmar. Material educativo; no es asesoramiento financiero.</p>
+</main>
+<section class="view cview" id="cerebro" hidden aria-label="Cerebro de la economía">
+  <div class="ccol">
+    <div class="cpanel cstate">
+      <span class="lbl">Cerebro · Estados Unidos · 27-nov-2026</span>
+      <b>Boom inflacionario · tensión</b>
+      <p class="big"><span class="pill bear">Sesgo bajista</span> <span class="pill warn">Sin confirmar</span></p>
+      <div class="meter" aria-label="4 familias en contra, 1 en alerta, 1 a favor, 1 neutral"><span class="r"></span><span class="r"></span><span class="r"></span><span class="r"></span><span class="o"></span><span class="g"></span><span class="n"></span></div>
+      <p class="mono" style="font-size:.76rem;color:var(--muted)">4 de 7 en contra · umbral: 5 con el CLI del G7</p>
+    </div>
+    <div class="cpanel thesis">
+      <span class="lbl">Nuestra tesis</span>
+      <p>La economía crece, pero la inflación vuelve a acelerar y la Fed sube tipos el 9-dic.</p>
+      <p>El mercado lo descuenta: caen los gigantes de la IA y el dinero se refugia en lo defensivo.</p>
+      <p>Falta lo de más peso: que el CLI del G7 gire y los subsidios suban.</p>
+    </div>
+    <div class="cpanel">
+      <span class="lbl">Régimen · últimos 12 meses</span>
+      <svg id="cquad" viewBox="0 0 300 200" role="img" aria-label="Cuadrante de régimen: boom inflacionario desplazándose hacia estanflación"></svg>
+    </div>
+  </div>
+  <div class="brainstage" id="brainstage">
+    <canvas id="brain" role="img" aria-label="Cerebro 3D de la economía. Cuerpo naranja: boom inflacionario con tensión. Cuatro venas rojas, una naranja, una verde y una gris."></canvas>
+    <p class="bstatus" id="bstatus" role="status">Cargando cerebro 3D…</p>
+    <span class="bhint">Arrastra para girar · elige una familia para iluminar su vena</span>
+  </div>
+  <div class="ccol">
+    <div class="cpanel famlist" id="famlist" style="padding:10px 12px">
+      <p class="grp bear-t">En contra</p>
+      <button data-ch="0" class="fb"><i style="background:var(--bear)"></i>Inflación<small>PCE acelerando</small></button>
+      <button data-ch="2" class="fb"><i style="background:var(--bear)"></i>Bonos y Fed<small>descuenta subidas</small></button>
+      <button data-ch="3" class="fb"><i style="background:var(--bear)"></i>Sectores<small>lidera lo defensivo</small></button>
+      <button data-ch="4" class="fb"><i style="background:var(--bear)"></i>Precio<small>bajo EMA 50 y 200</small></button>
+      <p class="grp warn-t">En alerta</p>
+      <button data-ch="1" class="fb"><i style="background:var(--warn)"></i>Crecimiento<small>G7 sube; G20 y adelantados giran</small></button>
+      <p class="grp bull-t">A favor</p>
+      <button data-ch="5" class="fb"><i style="background:var(--bull)"></i>Amplitud<small>las 493 aguantan</small></button>
+      <p class="grp flat-t">Neutral</p>
+      <button data-ch="6" class="fb"><i style="background:var(--flat)"></i>Sentimiento<small>miedo sin capitulación</small></button>
+    </div>
+    <div class="cpanel" id="famdetail" aria-live="polite"></div>
+    <div class="cpanel flipline">
+      <span class="lbl">Qué cambiaría la tesis</span>
+      <p><span class="pill bear">Confirmaría</span> CLI G7 girando a la baja · XLF/XLP en −10 · curva 10Y−2Y en 0 · subsidios subiendo 3 semanas.</p>
+      <p><span class="pill bull">Anularía</span> PCE bajo su media · 2Y girando a la baja · impulso de amplitud 20→90 · XLY/XLP sobre sus dos EMA.</p>
+    </div>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded',()=>{
+const FAM={
+ 0:['Inflación','r','PCE acelerando por tercer mes: la Fed no ayuda.',[['PCE','3,84 %','r','antes 3,67 %'],['PCE subyacente','3,26 %','r','máximo desde 2023'],['Sticky CPI','3,06 %','r','antes 2,78 %: inflación incrustada'],['IPC frente a su EMA 10','3,74 %','r','media 3,37 % · límite 4,25 %']]],
+ 1:['Crecimiento','o','La economía real aguanta, pero los adelantados empiezan a girar.',[['CLI G7 · principal','100,90','g','subiendo, cada vez más despacio'],['CLI G20','99,97','r','4 meses cayendo, bajo 100'],['Subsidios (media 4 sem.)','196.000','g','mínimo del año'],['Permisos de construcción','−8,5 %','r','en el año'],['Confianza Michigan','48,0','r','muy baja']]],
+ 2:['Bonos y Fed','r','El 2Y se adelanta a la Fed y descuenta más subidas.',[['Bono 2 años','4,61 %','r','Fed 4,00 %: +0,61'],['Curva 10Y−2Y','+0,25','o','aplanándose hacia 0'],['Diferencial bonos basura','3,77 %','r','máximo del año']]],
+ 3:['Sectores','r','El dinero se refugia en lo defensivo y en el value.',[['XLY/XLP','1,294','r','bajo EMA 50 (1,314) y EMA 200 (1,358)'],['Regla del −10','XLI −4,2','o','tocó −14,4; XLF sin llegar'],['XLI/XLP a 12 meses','−7,7 %','r','ciclo industrial negativo'],['Dow frente a Nasdaq','−6,6 / −14,4 %','r','lidera el value']]],
+ 4:['Precio','r','Rebote por debajo de las medias.',[['S&P 500','7.297','r','EMA 50 7.512 · EMA 200 7.355'],['SOX (semiconductores)','9.187','r','bajo 10.500, −37 % desde junio']]],
+ 5:['Amplitud','g','Los gigantes soltaron la cuerda; el resto del mercado aguanta.',[['Magníficas 7 desde el techo','−9,7 %','r','Nvidia −37 %, Alphabet −21 %'],['Las otras 493','+3,4 %','g','el equiponderado sube +2,8 %'],['% de acciones sobre su media 50','63 %','n','tocó 21 % el 30-sep'],['Mínimos de 1 año esta semana','7','g','en octubre fueron 147']]],
+ 6:['Sentimiento','n','Miedo sin capitulación.',[['VIX','23,8','n','pico 35,9 el 20-nov'],['Put/call','—','n','pendiente de fuente']]]
+};
+function showFamily(ch){
+  window.currentFamily=ch;
+  const [t,c,lead,rows]=FAM[ch]; const col={r:'bear',o:'warn',g:'bull',n:'flat'}[c];
+  document.getElementById('famdetail').innerHTML=`<span class="lbl">Familia seleccionada</span><h3 style="color:var(--${col})">${t}</h3><p class="muted" style="font-size:.9rem">${lead}</p>`+rows.map(([n,v,k,s])=>`<div class="drow"><span>${n}</span><b class="${k}">${v}</b><small>${s}</small></div>`).join('');
+  document.querySelectorAll('#famlist .fb').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.ch===ch)));
+  window.dispatchEvent(new CustomEvent('family',{detail:ch}));
+}
+document.querySelectorAll('#famlist .fb').forEach(b=>b.addEventListener('click',()=>showFamily(+b.dataset.ch)));
+showFamily(0);
+let prevView=null;
+function route(){
+  const v=location.hash==='#cerebro'?'cerebro':'radar';
+  if(prevView&&prevView!==v) window.scrollTo(0,0); prevView=v;
+  document.getElementById('radar').hidden=v!=='radar'; document.getElementById('cerebro').hidden=v!=='cerebro';
+  document.getElementById('subbar').hidden=v!=='radar';
+  document.querySelectorAll('.tabs a[data-view]').forEach(a=>a.classList.toggle('on',a.dataset.view===v));
+  if(v==='cerebro'){window.startBrain&&window.startBrain();}
+}
+addEventListener('hashchange',()=>{ if(location.hash==='#cerebro'||location.hash==='#radar'||location.hash==='') route(); else if(document.getElementById('radar').hidden){document.getElementById('radar').hidden=false;document.getElementById('cerebro').hidden=true;document.getElementById('subbar').hidden=false;document.querySelectorAll('.tabs a[data-view]').forEach(a=>a.classList.toggle('on',a.dataset.view==='radar'));}});
+route();
+(function(){const svg=document.getElementById('cquad'),q=DATA.quad,W=300,H=200,cx=W/2,cy=H/2;
+ const mx=Math.max(...q.x.map(Math.abs))*1.6,my=Math.max(...q.y.map(Math.abs))*1.4,X=v=>cx+(W/2-14)*v/mx,Y=v=>cy-(H/2-14)*v/my;
+ const z=(x,y,f,l,ax,ay,an)=>`<rect x="${x}" y="${y}" width="${cx}" height="${cy}" fill="${f}"/><text x="${ax}" y="${ay}" text-anchor="${an}" fill="#f0f2f4" font-size="10" font-family="IBM Plex Sans Condensed, sans-serif">${l}</text>`;
+ let o=z(0,0,'rgba(255,124,131,.10)','Estanflación',6,14,'start')+z(cx,0,'rgba(245,161,58,.14)','Boom inflacionario',W-6,14,'end')+z(0,cy,'rgba(129,170,188,.08)','Recesión deflacionaria',6,H-6,'start')+z(cx,cy,'rgba(86,219,160,.09)','Boom desinflacionario',W-6,H-6,'end');
+ o+=`<line x1="0" x2="${W}" y1="${cy}" y2="${cy}" stroke="#2a3640"/><line x1="${cx}" x2="${cx}" y1="0" y2="${H}" stroke="#2a3640"/>`;
+ const pts=q.x.map((x,i)=>[X(x),Y(q.y[i])]);o+=`<polyline fill="none" stroke="#ffad33" stroke-dasharray="3 3" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}"/>`;
+ pts.forEach((p,i)=>{const L=i===pts.length-1;o+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${L?5:2.2}" fill="${L?'#ffad33':'#07090b'}" stroke="#ffad33"/>`});
+ svg.innerHTML=o})();
+});
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const COLORS = { green: "#42d7a1", red: "#fa6978", neutral: "#81aabc", mixed: "#e8b957" };
+// Families: 0 Inflación, 1 Crecimiento, 2 Bonos y Fed, 3 Sectores, 4 Precio, 5 Amplitud, 6 Sentimiento, 7 (reserva)
+const VISUAL = { body: "mixed", veins: ["red", "mixed", "red", "red", "red", "green", "neutral", "neutral"] };
+const state = { channel: 0 };
+const canvas = document.getElementById("brain"), stage = document.getElementById("brainstage"), status = document.getElementById("bstatus");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+async function loadSurface() {
+  const res = await fetch("brain-surface.wasm"); if (!res.ok) throw new Error("model");
+  let buf = await res.arrayBuffer(); let head = new Uint8Array(buf, 0, 2);
+  if (head[0] === 0x1f && head[1] === 0x8b) {
+    const ds = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
+    buf = await new Response(ds).arrayBuffer();
+  }
+  return buf;
+}
+
+async function start() {
+  try {
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, 1, .01, 50); camera.position.set(5.1, .8, 2.1);
+    const group = new THREE.Group(); group.scale.set(1.05, 1.04, 1.3); scene.add(group);
+    scene.add(new THREE.HemisphereLight(0xc5e6e2, 0x00101a, .85));
+    const key = new THREE.DirectionalLight(0xc8e8e6, 2.2); key.position.set(2, 5, 4); scene.add(key);
+    const rim = new THREE.DirectionalLight(0x1faee9, 3); rim.position.set(-4, 1, -3); scene.add(rim);
+    const controls = new OrbitControls(camera, canvas);
+    controls.enablePan = false; controls.enableDamping = true; controls.minDistance = 4.5; controls.maxDistance = 10; controls.autoRotateSpeed = .35;
+    const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(800, 500), .72, .62, .64)); composer.addPass(new OutputPass());
+    const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.zoom = Math.min(1, camera.aspect / 1.65); camera.updateProjectionMatrix(); };
+    new ResizeObserver(resize).observe(stage); resize();
+
+    const [data, network] = await Promise.all([loadSurface(), fetch("brain-paths.json").then(r => r.json())]);
+    const dv = new DataView(data);
+    if (new TextDecoder().decode(new Uint8Array(data, 0, 4)) !== "ANB1") throw new Error("format");
+    const nv = dv.getUint32(4, true), ni = dv.getUint32(8, true);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(data, 16, nv * 3), 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(data, 16 + nv * 12, nv * 3), 3));
+    geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(data, 16 + nv * 24, ni), 1));
+    const surface = new THREE.MeshPhysicalMaterial({ roughness: .78, metalness: .16, clearcoat: .05, emissiveIntensity: .5 });
+    group.add(new THREE.Mesh(geometry, surface));
+    const fresnel = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { color: { value: new THREE.Color(0x268dc4) } },
+      vertexShader: `varying vec3 vN; varying vec3 vEye; varying vec3 vPos; void main(){vec4 p=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vEye=normalize(-p.xyz);vPos=position;gl_Position=projectionMatrix*p;}`,
+      fragmentShader: `uniform vec3 color; varying vec3 vN; varying vec3 vEye; varying vec3 vPos; void main(){float edge=pow(1.-abs(dot(normalize(vN),normalize(vEye))),2.6);float vein=pow(abs(sin(vPos.x*39.+sin(vPos.y*21.)*2.+sin(vPos.z*27.))),45.);float fine=pow(abs(sin(vPos.y*51.+sin(vPos.z*36.)*2.+sin(vPos.x*31.))),60.);gl_FragColor=vec4(color*(edge*2.4+vein*.23+fine*.13),edge*.82+vein*.2+fine*.12);}`,
+    });
+    group.add(new THREE.Mesh(geometry, fresnel));
+    const veinColor = i => COLORS[VISUAL.veins[i] ?? "neutral"];
+    const tubes = new Map(), flow = [];
+    const pGeo = new THREE.SphereGeometry(.016, 8, 8), pMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 1.65, 1.8), toneMapped: false });
+    network.paths.forEach((path, i) => {
+      const family = path.channel < 0 ? -1 : i % 5 === 0 ? 3 + (Math.floor(i / 5) % 5) : path.channel;
+      const curve = new THREE.CatmullRomCurve3(path.points.map(p => new THREE.Vector3(...p)));
+      const list = tubes.get(family) ?? []; list.push(new THREE.TubeGeometry(curve, path.major ? 70 : 40, path.major ? .0055 : .0022, 4, false)); tubes.set(family, list);
+      if (path.major && i % 3 === 0) { const dot = new THREE.Mesh(pGeo, pMat); group.add(dot); flow.push({ curve, dot, channel: family, offset: i * .173 }); }
+    });
+    const vessels = [];
+    for (const [ch, pieces] of tubes) {
+      const geo = mergeGeometries(pieces); if (!geo) continue;
+      const material = new THREE.MeshBasicMaterial({ color: ch < 0 ? 0x52727b : veinColor(ch), transparent: true, opacity: ch < 0 ? .24 : .8, toneMapped: false });
+      vessels.push({ material, ch }); group.add(new THREE.Mesh(geo, material));
+    }
+    network.nodes.forEach((p, i) => {
+      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(veinColor(i)).multiplyScalar(1.45), toneMapped: false });
+      const node = new THREE.Mesh(new THREE.SphereGeometry(.045, 16, 16), m); node.position.set(...p); group.add(node);
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(.08, 16, 16), new THREE.MeshBasicMaterial({ color: veinColor(i), transparent: true, opacity: .15, depthWrite: false, blending: THREE.AdditiveBlending }));
+      halo.position.copy(node.position); group.add(halo);
+    });
+    const body = COLORS[VISUAL.body];
+    surface.color.set(body).multiplyScalar(.13); surface.emissive.set(body).multiplyScalar(.08);
+    fresnel.uniforms.color.value.set(body).multiplyScalar(.72); rim.color.set(body);
+    const paint = () => vessels.forEach(v => { v.material.opacity = v.ch < 0 ? .22 : v.ch === state.channel ? 1 : .55; });
+    paint();
+    let last = performance.now(), time = 0, frame = 0;
+    function render(now) {
+      frame = 0; const motion = !reduced.matches;
+      const dt = Math.max(0, Math.min((now - last) / 1000, .1)); last = now; if (motion) time += dt;
+      flow.forEach(p => { p.dot.visible = p.channel === state.channel; p.dot.position.copy(p.curve.getPointAt((time * .075 + p.offset) % 1)); });
+      controls.autoRotate = motion; controls.update(dt); composer.render();
+      if (motion) frame = requestAnimationFrame(render);
+    }
+    controls.addEventListener("change", () => { if (!frame) frame = requestAnimationFrame(render); });
+    window.addEventListener("family", ev => { state.channel = ev.detail; paint(); if (!frame) frame = requestAnimationFrame(render); });
+    state.channel = window.currentFamily ?? 0; paint();
+    status.hidden = true; frame = requestAnimationFrame(render);
+  } catch (e) { status.textContent = "No se pudo cargar el cerebro 3D en este dispositivo."; console.error(e); }
+}
+let started=false;
+window.startBrain=()=>{if(!started){started=true;start();}};
+if(location.hash==="#cerebro")window.startBrain();
+
+</script>
+
+
+<script>
+const DATA = /*DATA*/;
+Object.assign(DATA, /*EXTRA*/);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = (v,d=1) => v.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+function spark(svg, series, opts={}){
+  const W=300,H=opts.h||46,P=4; svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const all=[].concat(...series.map(s=>s.v), opts.ref!=null?[opts.ref]:[]);
+  let lo=Math.min(...all), hi=Math.max(...all); if(hi===lo){hi+=1;lo-=1}
+  const n=Math.max(...series.map(s=>s.v.length));
+  const X=i=>P+(W-2*P)*i/(n-1), Y=v=>H-P-(H-2*P)*(v-lo)/(hi-lo);
+  let out='';
+  if(opts.ref!=null) out+=`<line x1="${P}" x2="${W-P}" y1="${Y(opts.ref)}" y2="${Y(opts.ref)}" stroke="${css('--line')}" stroke-dasharray="3 3"/>`;
+  series.forEach((s,k)=>{
+    const pts=s.v.map((v,i)=>`${X(i+(n-s.v.length)).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+    out+=`<polyline fill="none" points="${pts}" stroke="${css(s.c||'--ink')}" stroke-width="${k?1.2:2}" ${k?'stroke-dasharray="4 3"':''} stroke-linejoin="round"/>`;
+    if(!k){const lv=s.v[s.v.length-1]; out+=`<circle cx="${X(n-1)}" cy="${Y(lv)}" r="3.2" fill="${css(s.c||'--ink')}"/>`}
+  });
+  svg.innerHTML=out;
+}
+
+/* Card definitions: status bull|bear|warn|flat ; info: [label, text][] */
+const C = {
+p2:[
+ {id:'pce',act:'Mensual · próximo dato: 23-dic',t:'PCE · inflación favorita de la Fed',now:'3,84 %',prev:'antes 3,67 %',st:'bear',sp:[{k:'pce',c:'--bear'}],today:'Acelera por tercer mes seguido y está muy por encima de su media de 10 meses (3,42 %).',
+  info:[['Siglas','Personal Consumption Expenditures: gasto en consumo personal. Lo publica el BEA cada mes.'],['Qué mide','Cuánto suben los precios de todo lo que consumen los hogares, incluido lo que se paga por ellos, como la sanidad a través del seguro.'],['Por qué es la favorita de la Fed','Cubre más gasto que el IPC y tiene en cuenta que la gente cambia de producto cuando algo se encarece. El objetivo del 2 % de la Fed está definido sobre el PCE.'],['Cómo leerlo','Por encima de su media y subiendo: la Fed endurece. Bueno para la bolsa cuando cruza por debajo de su media.'],['Tipo','Retrasado: confirma lo que ya pasó, pero dice qué hará la Fed.']]},
+ {id:'pcecore',act:'Mensual · próximo dato: 23-dic',t:'PCE subyacente',now:'3,26 %',prev:'antes 3,14 %',st:'bear',sp:[{k:'pcecore',c:'--bear'}],today:'El máximo desde 2023. Sin energía ni alimentos, también acelera: la subida no es solo por el petróleo.',
+  info:[['Qué es','El mismo PCE sin alimentos ni energía, que son muy volátiles.'],['Por qué importa','Es la tendencia de fondo de la inflación. La Fed lo mira más que el general.']]},
+ {id:'sticky',act:'Mensual · próximo dato: 10-dic',t:'Sticky CPI · inflación pegajosa',now:'3,06 %',prev:'antes 2,78 %',st:'bear',sp:[{k:'sticky',c:'--bear'}],today:'Saltó en un solo mes. Es la señal de que la inflación se está incrustando.',
+  info:[['Qué es','Índice de la Fed de Atlanta con los precios que cambian poco: alquileres, seguros, educación.'],['Cómo lo leemos','Si se modera con crecimiento positivo, las correcciones se compran. Si acelera, la inflación está incrustada y la Fed será dura.'],['Cada cuánto','Mensual, junto al IPC.']]},
+ {id:'cpi',act:'Mensual · próximo dato: 10-dic',t:'IPC frente a su EMA 10',now:'3,74 %',prev:'media 3,37 %',st:'bear',sp:[{k:'cpi',c:'--bear'},{k:'cpiema',c:'--muted'}],today:'Por encima de su media (línea discontinua). El máximo de mayo, 4,25 %, es el nivel que no debe romper.',
+  info:[['Siglas','Índice de Precios al Consumo; en EE. UU., CPI. Lo publica el BLS cada mes.'],['Cómo lo leemos','El IPC interanual frente a su EMA de 10 meses. Por encima, régimen inflacionario. Cruce por debajo, primer paso de nuestra fórmula de compra.'],['Nota','Octubre de 2025 no se publicó por el cierre del gobierno; el último interanual limpio es septiembre.']]},
+ {id:'y2',act:'Diario',t:'Bono a 2 años frente a la Fed',now:'4,61 %',prev:'Fed 4,00 %',st:'bear',sp:[{k:'y2',c:'--bear'},{k:'fed',c:'--muted'}],today:'+0,61 por encima del tipo de la Fed: el mercado espera unas 2 o 3 subidas de 25 puntos básicos.',
+  info:[['Qué es','La rentabilidad del bono del Tesoro a 2 años frente al límite superior del tipo de la Fed (línea discontinua).'],['Por qué importa','El 2Y se adelanta a la Fed. Si sube con fuerza, frena a los índices antes de que la Fed actúe. Su giro a la baja es la primera condición de recompra.'],['Cada cuánto','Diario.']]}
+],
+p3:[
+ {id:'clig7',act:'Mensual · próximo dato: 2.ª semana de dic',t:'CLI del G7 · indicador principal AWNexus',now:'100,90',prev:'antes 100,86',st:'bull',sp:[{k:'cliG7',c:'--bull'}],ref:100,today:'Sigue subiendo, aunque cada vez más despacio. Es el pilar que todavía sostiene la economía.',
+  info:[['Siglas','Composite Leading Indicator: indicador compuesto adelantado de la OCDE.'],['Qué mide','Mezcla datos que se adelantan entre 6 y 9 meses al ciclo (pedidos, confianza, bolsa, construcción…) de las 7 grandes economías: EE. UU., Japón, Alemania, Reino Unido, Francia, Italia y Canadá.'],['Cómo lo leemos','Importa más el giro que el nivel 100. Primer mes sin crecer = alerta; segundo cayendo = vigilar cortos.'],['Cada cuánto','Mensual, hacia el día 9-12.']]},
+ {id:'clig20',act:'Mensual · próximo dato: 2.ª semana de dic',t:'CLI del G20',now:'99,97',prev:'antes 100,02',st:'warn',sp:[{k:'cliG20',c:'--warn'}],ref:100,today:'Cuatro meses cayendo y acaba de cruzar bajo 100. El G20 incluye a China y a los emergentes.',
+  info:[['Qué es','El mismo indicador de la OCDE, para las 20 mayores economías.'],['Por qué importa','Incluye a China y a los emergentes. Hoy diverge del G7 y avisa antes: vigilarlo como alerta temprana.']]},
+ {id:'claims',act:'Semanal, cada jueves · próximo: 3-dic',t:'Subsidios por desempleo (media 4 semanas)',now:'196.000',prev:'antes 198.000',st:'bull',sp:[{k:'claims',c:'--bull'}],today:'En mínimos del año: las empresas casi no despiden.',
+  info:[['Qué es','Personas que piden el subsidio por primera vez. Sale cada jueves; se usa la media de las últimas 4 semanas para quitar ruido.'],['Por qué es adelantado','Los despidos aparecen aquí semanas antes que en la tasa de paro.'],['Cómo leerlo','Lo que importa es que suba varias semanas seguidas, no una semana suelta.']]},
+ {id:'permit',act:'Mensual · próximo dato: mediados de dic',t:'Permisos de construcción',now:'1,297 M',prev:'antes 1,398 M',st:'bear',sp:[{k:'permit',c:'--bear'}],today:'−7 % en el mes y −8,5 % en el año. Los tipos altos frenan la vivienda.',
+  info:[['Qué es','Permisos para construir viviendas nuevas. Lo publica el Census cada mes.'],['Por qué es adelantado','Antes de ver obreros construyendo, se piden permisos. Si caen, habrá menos obra y menos empleo en unos meses.']]},
+ {id:'mich',act:'Mensual · preliminar a mediados de dic',t:'Confianza del consumidor (Michigan)',now:'48,0',prev:'antes 48,1',st:'bear',sp:[{k:'mich',c:'--bear'}],today:'Muy baja: el consumidor está pesimista por los precios.',
+  info:[['Qué es','Encuesta mensual de la Universidad de Michigan sobre cómo ven los hogares su economía.'],['Por qué importa','El consumo es dos tercios del PIB de EE. UU. Un consumidor pesimista acaba gastando menos.']]},
+ {id:'capgoods',act:'Mensual · próximo dato: finales de dic',t:'Pedidos de bienes de capital',now:'+14,7 %',prev:'antes +13,9 %',st:'bull',sp:[{k:'capgoods',c:'--bull'}],today:'Las empresas siguen invirtiendo con fuerza, sobre todo en IA.',
+  info:[['Qué es','Pedidos de maquinaria y equipos (sin defensa ni aviones), variación interanual.'],['Por qué importa','Anticipa la inversión empresarial. Ojo: hoy está inflado por la IA; si las guías de enero recortan, caerá rápido.']]},
+ {id:'hy',act:'Diario',t:'Diferencial de los bonos basura',now:'3,77 %',prev:'hace 1 mes 3,14 %',st:'bear',sp:[{k:'hy',c:'--bear'}],today:'Máximo del año, subiendo rápido. Los prestamistas empiezan a temer impagos.',
+  info:[['Qué es','Lo que pagan de más que el Tesoro las empresas con peor crédito.'],['Por qué importa','Suele adelantarse a la bolsa. Si sube, el crédito se cierra para las empresas débiles. Es una de las grietas que más vigilamos.'],['Cada cuánto','Diario.']]},
+ {id:'curve',act:'Diario',t:'Curva 10 años − 2 años',now:'+0,25',prev:'hace 3 meses +0,47',st:'warn',sp:[{k:'curve',c:'--warn'}],ref:0,today:'Aplanándose hacia 0. Tocar 0 es la alerta estructural.',
+  info:[['Qué es','Rentabilidad del bono a 10 años menos la del de 2 años.'],['Cómo lo leemos','Cerca de +2: expansión sana. Por encima de 0: las caídas se compran. Tocar 0: alerta estructural; acercarse no basta.']]}
+],
+p4:[
+ {id:'xlyxlp',act:'Diario',t:'XLY/XLP · cíclico frente a defensivo',now:'1,294',prev:'EMA 50 1,314 · EMA 200 1,358',st:'bear',sp:[{k:'xlyxlp',c:'--bear'},{k:'xlyxlp_e50',c:'--muted'},{k:'xlyxlp_e200',c:'--warn'}],today:'Por debajo de sus dos medias: lidera lo defensivo. Rebota desde 1,243.',
+  info:[['Qué es','Consumo discrecional (XLY: lo que compras si te sobra dinero) entre consumo básico (XLP: lo que compras siempre).'],['Cómo lo leemos','Si sube, el dinero apuesta por la economía. Cuando recupera sus dos EMA (50 y 200 diarias), el mercado suele subir con fuerza (junio de 2023, abril de 2025).'],['Recuerda','«En recesión no dejas de comer, dejas de viajar.»']]},
+ {id:'roc5',act:'Semanal, al cierre del viernes',t:'Regla del −10 (ROC 5 semanal)',now:'XLI −4,2',prev:'XLF −2,6',st:'warn',sp:[{k:'roc5_XLI',c:'--warn'},{k:'roc5_XLF',c:'--muted'}],ref:-10,today:'XLI tocó −14,4 el 6-nov (alerta parcial). XLF (discontinua) no llegó a −10: sin confirmación total.',
+  info:[['Qué es','Cuánto cambian en 5 semanas los ratios industriales/consumo básico (XLI/XLP) y financieras/consumo básico (XLF/XLP).'],['Cómo lo leemos','Uno en −10 = alerta parcial. Los dos en −10 = confirmación total: cerrar compras y estudiar cortos amplios. Acercarse no cuenta.'],['Lo que comprobamos','Desde 2010 se activó 3 veces. Cerrar compras fue acertado; los cortos solo funcionaron en 2022.']]},
+ {id:'roc12',act:'Mensual, al cierre de mes',t:'Ciclo industrial (XLI/XLP, 12 meses)',now:'−7,7 %',prev:'antes −7,9 %',st:'bear',sp:[{k:'roc12',c:'--bear'}],ref:0,today:'Negativo desde octubre: los industriales llevan un año perdiendo frente a los defensivos.',
+  info:[['Qué es','El mismo ratio XLI/XLP en mensual, comparado con hace 12 meses.'],['Cómo leerlo','Por debajo de 0 = zona delicada para el S&P. Volver sobre 0 sería la confirmación del ciclo para una segunda entrada.']]},
+ {id:'downdx',act:'Diario',t:'Value frente a growth (Dow/Nasdaq)',now:'Dow −6,6 %',prev:'Nasdaq −14,4 % desde máx.',st:'bear',sp:[{k:'dow_ndx',c:'--bear'}],today:'Lidera el value: el dinero huye de las promesas de crecimiento hacia los negocios que ganan hoy.',
+  info:[['Qué es','El Dow (value: industria, banca, consumo) frente al Nasdaq 100 (growth: empresas valoradas por lo que prometen ganar). La línea sube cuando gana el Dow.'],['Cómo lo leemos','Cuando el Dow resiste mejor (2000-02, 2008, 2022), suele ser fase bajista. La señal de un nuevo alcista es que el Nasdaq vuelva a liderar .']]}
+],
+p4b:[
+ {id:'iwmspy',act:'Diario',t:'Pequeñas frente a grandes (IWM/SPY)',now:'+3,2 %',prev:'en 1 mes · 3 meses −2,2 %',st:'flat',sp:[{k:'iwmspy',c:'--flat'}],today:'Las pequeñas recuperan terreno en el último mes: el dinero sale de los gigantes, no del mercado.',
+  info:[['Qué es','El Russell 2000 (empresas pequeñas, ETF IWM) frente al S&P 500 (SPY).'],['Por qué importa','Las pequeñas dependen más de la economía y del crédito. Si lideran, el apetito por riesgo es amplio; si se hunden, el mercado busca refugio.']]},
+ {id:'cobreoro',act:'Diario',t:'Cobre / oro',now:'−7,5 %',prev:'en 1 mes · 3 meses +4,6 %',st:'warn',sp:[{k:'cobreoro',c:'--warn'}],today:'El cobre pierde frente al oro en el último mes: el mercado rebaja sus expectativas de crecimiento.',
+  info:[['Qué es','El precio del cobre dividido por el del oro.'],['Por qué importa','El cobre depende de la industria y el oro es refugio. Si el cociente sube, el mercado espera más crecimiento; suele moverse con el bono a 10 años.']]},
+ {id:'dxy',act:'Diario',t:'Dólar (DXY)',now:'104,0',prev:'en 3 meses +4,3 %',st:'bear',sp:[{k:'dxy',c:'--bear'}],today:'El dólar se fortalece: es el refugio elegido y refleja una Fed más dura.',
+  info:[['Qué es','El dólar frente a una cesta de seis monedas (euro, yen, libra…).'],['Por qué importa','Un dólar fuerte endurece las condiciones financieras, resta beneficios a las multinacionales y presiona a los emergentes.']]},
+ {id:'oil',act:'Diario',t:'Petróleo WTI',now:'83,1 $',prev:'en 1 mes −19,2 %',st:'bull',sp:[{k:'oil',c:'--bull'}],today:'Cae con fuerza. Si sigue, aliviaría la inflación y daría margen a la Fed: es el principal factor alcista a vigilar.',
+  info:[['Qué es','El precio del barril de petróleo de referencia en EE. UU.'],['Por qué importa','La energía entra directa en la inflación. Cuando domina las noticias, es la variable que manda: su caída sostenida puede adelantar el techo de la inflación.']]},
+ {id:'gold',act:'Diario',t:'Oro',now:'3.640 $',prev:'en 3 meses −19,7 %',st:'flat',sp:[{k:'gold',c:'--flat'}],today:'Sin huida al oro: deshace la subida anterior y el refugio elegido es el dólar.',
+  info:[['Qué es','La onza de oro en dólares.'],['Por qué importa','Refugio clásico. No paga intereses, así que sufre con tipos altos y dólar fuerte.']]}
+],
+p6:[
+ {id:'spx',act:'Diario',t:'S&P 500 frente a sus EMA 50 y 200',now:'7.297',prev:'EMA 50 7.512 · EMA 200 7.355',st:'bear',sp:[{k:'spx',c:'--bear'},{k:'spx_e50',c:'--muted'},{k:'spx_e200',c:'--warn'}],today:'Por debajo de las dos medias, a −6,7 % del máximo del 6-oct.',
+  info:[['Qué es','Las medias móviles exponenciales de 50 y 200 sesiones: el precio medio reciente, con más peso en lo último.'],['Cómo lo leemos','Macro mejorando y precio sobre sus medias = tendencia confirmada. La EMA 50 diaria recuperada es la confirmación tardía de nuestra fórmula de compra.']]},
+ {id:'sox',act:'Diario',t:'SOX · el líder (semiconductores)',now:'9.187',prev:'nivel clave 10.500',st:'bear',sp:[{k:'sox',c:'--bear'}],ref:10500,today:'−37 % desde junio y por debajo de 10.500, el nivel que separa manía de mercado bajista.',
+  info:[['Qué es','Índice de semiconductores (Nvidia, AMD, Broadcom…). Fue el motor de la subida de la IA.'],['Cómo lo leemos','Por encima de 10.500, la manía sigue viva; por debajo, pasó a bajista. Que recupere sus máximos invalidaría la lectura bajista.']]},
+ {id:'s5fi',act:'Diario',t:'% de acciones sobre su media de 50',now:'63 %',prev:'mínimo 21 % el 30-sep',st:'flat',sp:[{k:'s5fi',c:'--flat'}],today:'Se recupera, pero aún no hay impulso de 20 a 90. Si llegara ahora, el filtro macro lo descartaría, como en agosto de 2022.',
+  info:[['Qué es','El S5FI de TradingView, calculado aquí con los 503 valores del S&P 500.'],['Cómo lo leemos','Pasar rápido de cerca de 20 a 90 = impulso alcista de largo plazo, solo si la macro da permiso.'],['Lo que comprobamos','Funcionó en noviembre de 2022 (+13 % a 12 meses) y enero de 2024 (+24 %); agosto de 2022 era trampa y el filtro la evitaba.']]},
+ {id:'vix',act:'Diario',t:'VIX · el miedo',now:'23,8',prev:'pico 35,9 el 20-nov',st:'flat',sp:[{k:'vix',c:'--flat'}],today:'El miedo baja sin haber llegado a capitulación. Falta el ratio put/call para completar esta familia.',
+  info:[['Qué es','La volatilidad que esperan las opciones del S&P a 30 días.'],['Cómo lo leemos','Un pico de VIX no es un suelo por sí solo: en 2022 tres de cuatro picos fueron trampas. El suelo real llega con capitulación (put/call por encima de 1,40) o con divergencias.']]}
+]};
+
+function card(d){
+  const el=document.createElement('article'); el.className='card c-'+d.st;
+  const pillTxt={bull:'Bueno para la bolsa',bear:'Malo para la bolsa',warn:'Alerta',flat:'Neutral'}[d.st];
+  el.innerHTML=`<div class="chead"><h3>${d.t}</h3><button class="info" aria-expanded="false" aria-controls="x-${d.id}" aria-label="Explicación de ${d.t}">i</button></div>
+  <div class="explain" id="x-${d.id}" hidden><dl>${d.info.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>
+  <div class="val"><span class="now">${d.now}</span><span class="prev">${d.prev}</span></div>
+  <span class="pill ${d.st}" style="justify-self:start">${pillTxt}</span>
+  <span class="upd">⟳ ${d.act||""}</span>
+  <svg class="spark" role="img" aria-label="Evolución reciente de ${d.t}"></svg>
+  <p class="today">${d.today}</p>`;
+  const svg=el.querySelector('svg');
+  requestAnimationFrame(()=>spark(svg,d.sp.map(s=>({v:DATA[s.k].v,c:s.c})),{ref:d.ref}));
+  return el;
+}
+for(const k of ['p2','p3','p4','p4b','p6']){const box=document.getElementById('cards-'+k); C[k].forEach(d=>box.appendChild(card(d)));}
+
+const hb=document.querySelector('#heat tbody');
+DATA.sectors.forEach(r=>{const tr=document.createElement('tr');
+ const cell=v=>{const a=Math.min(Math.abs(v)/15,1); const col=v>=0?'--bull':'--bear'; return `<td class="cell" style="color:var(${col});background:color-mix(in srgb, var(${col}) ${Math.round(a*28)}%, transparent)">${v>0?'+':''}${fmt(v)} %</td>`};
+ tr.innerHTML=`<td><b class="mono">${r[0]}</b> ${r[1]}</td>${cell(r[2])}${cell(r[3])}${cell(r[4])}`; hb.appendChild(tr);});
+document.getElementById('mini-p3').innerHTML=[
+ ['PIB 3.er trimestre','+4,3 %','antes +2,2 %'],['GDPNow 4.º trimestre','+2,9 %','estimación en tiempo real'],['Empleo octubre','+165.000','antes +60.000'],['Tasa de paro','4,1 %','antes 4,2 %'],['Ventas reales','−0,1 %','octubre, en el mes']
+].map(([a,b,c])=>`<div>${a}<span class="mono">${b}</span><span class="muted">${c}</span></div>`).join('');
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.info'); if(!b) return;
+  const x=document.getElementById(b.getAttribute('aria-controls')); const open=b.getAttribute('aria-expanded')==='true';
+  b.setAttribute('aria-expanded',String(!open)); x.hidden=open;
+});
+
+function bars(svg,groups,opts={}){
+  const W=300,H=opts.h||90; const n=groups.length; const max=Math.max(...groups.map(g=>Math.max(...g.v.map(Math.abs))));
+  let out=''; const zero=opts.signed?H/2:H-14;
+  if(opts.signed) out+=`<line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="${css('--line')}"/>`;
+  groups.forEach((g,i)=>{ const bw=(W-10)/n; g.v.forEach((v,j)=>{const w=bw/g.v.length-3; const x=5+i*bw+j*(w+2); const h=(opts.signed?(H/2-14):(H-20))*Math.abs(v)/max; const y=v>=0?zero-h:zero;
+    out+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(h,1).toFixed(1)}" fill="${css(g.c[j])}" rx="1"/>`;});
+    if(g.label) out+=`<text x="${5+i*bw+bw/2}" y="${H-2}" text-anchor="middle" font-size="9" fill="${css('--muted')}" font-family="JetBrains Mono, monospace">${g.label}</text>`; });
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.innerHTML=out;
+}
+requestAnimationFrame(()=>{
+  bars(document.getElementById('sp-m7'),[
+    {v:[-9.7],c:['--bear'],label:'M7 −9,7'},{v:[3.4],c:['--bull'],label:'493 +3,4'},{v:[-6.5],c:['--bear'],label:'S&P −6,5'},{v:[2.8],c:['--bull'],label:'Equip. +2,8'}],{signed:true});
+  const hl=DATA.newhl; bars(document.getElementById('sp-hl'),hl.h.map((h,i)=>({v:[h,-hl.l[i]],c:['--bull','--bear'],label:(i%4===0?hl.d[i].slice(5):'')})),{signed:true});
+  compass();
+});
+
+function compass(){
+  const svg=document.getElementById('compass'), q=DATA.quad, W=520,H=400,cx=W/2,cy=H/2;
+  const mx=Math.max(...q.x.map(Math.abs))*1.6, my=Math.max(...q.y.map(Math.abs))*1.4;
+  const X=v=>cx+(W/2-30)*v/mx, Y=v=>cy-(H/2-30)*v/my;
+  const zone=(x,y,w,h,fill,label,sub,ax,ay,anchor)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${css(fill)}" opacity=".55"/><text x="${ax}" y="${ay}" text-anchor="${anchor}" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="15" fill="${css('--ink')}">${label}</text><text x="${ax}" y="${ay+16}" text-anchor="${anchor}" font-size="11" fill="${css('--muted')}" font-family="Inter, sans-serif">${sub}</text>`;
+  let o='';
+  o+=zone(0,0,cx,cy,'--bear-soft','Estanflación','inflación ↑ · crecimiento ↓',14,24,'start');
+  o+=zone(cx,0,cx,cy,'--warn-soft','Boom inflacionario','crecimiento ↑ · inflación ↑',W-14,24,'end');
+  o+=zone(0,cy,cx,cy,'--flat-soft','Recesión deflacionaria','crecimiento ↓ · inflación ↓',14,H-28,'start');
+  o+=zone(cx,cy,cx,cy,'--bull-soft','Boom desinflacionario','crecimiento ↑ · inflación ↓',W-14,H-28,'end');
+  o+=`<line x1="0" x2="${W}" y1="${cy}" y2="${cy}" stroke="${css('--muted')}"/><line x1="${cx}" x2="${cx}" y1="0" y2="${H}" stroke="${css('--muted')}"/>`;
+  o+=`<text x="${W-8}" y="${cy+16}" text-anchor="end" font-size="10" fill="${css('--muted')}" font-family="JetBrains Mono, monospace">crecimiento →</text><text x="${cx+6}" y="14" font-size="10" fill="${css('--muted')}" font-family="JetBrains Mono, monospace">↑ inflación</text>`;
+  const pts=q.x.map((x,i)=>[X(x),Y(q.y[i])]);
+  o+=`<polyline fill="none" stroke="${css('--amber')}" stroke-width="1.5" stroke-dasharray="4 3" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}"/>`;
+  pts.forEach((p,i)=>{const last=i===pts.length-1; o+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${last?7:3.5}" fill="${last?css('--amber'):css('--panel')}" stroke="${css('--amber')}" stroke-width="1.5"/>`;
+    if(i===0||last) o+=`<text x="${(p[0]+10).toFixed(1)}" y="${(p[1]+4).toFixed(1)}" font-size="11" font-family="JetBrains Mono, monospace" fill="${css('--ink')}">${last?'hoy':''} ${q.d[i]}</text>`;});
+  svg.innerHTML=o;
+}
+
+/* progreso */
+const dots=[...document.querySelectorAll('.dots a')];
+const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){dots.forEach(d=>d.classList.toggle('on',d.getAttribute('href')==='#'+e.target.id));}})},{rootMargin:'-40% 0px -55% 0px'});
+document.querySelectorAll('.stop').forEach(s=>io.observe(s));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>location.reload());
+</script>

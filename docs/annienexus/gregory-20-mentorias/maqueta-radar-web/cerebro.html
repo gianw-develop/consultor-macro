@@ -1,0 +1,88 @@
+<section class="view cview" id="cerebro" hidden aria-label="Cerebro de la economía">
+  <div class="ccol">
+    <div class="cpanel cstate">
+      <span class="lbl">Cerebro · Estados Unidos · 27-nov-2026</span>
+      <b>Boom inflacionario · tensión</b>
+      <p class="big"><span class="pill bear">Sesgo bajista</span> <span class="pill warn">Sin confirmar</span></p>
+      <div class="meter" aria-label="4 familias en contra, 1 en alerta, 1 a favor, 1 neutral"><span class="r"></span><span class="r"></span><span class="r"></span><span class="r"></span><span class="o"></span><span class="g"></span><span class="n"></span></div>
+      <p class="mono" style="font-size:.76rem;color:var(--muted)">4 de 7 en contra · umbral: 5 con el CLI del G7</p>
+    </div>
+    <div class="cpanel thesis">
+      <span class="lbl">Nuestra tesis</span>
+      <p>La economía crece, pero la inflación vuelve a acelerar y la Fed sube tipos el 9-dic.</p>
+      <p>El mercado lo descuenta: caen los gigantes de la IA y el dinero se refugia en lo defensivo.</p>
+      <p>Falta lo de más peso: que el CLI del G7 gire y los subsidios suban.</p>
+    </div>
+    <div class="cpanel">
+      <span class="lbl">Régimen · últimos 12 meses</span>
+      <svg id="cquad" viewBox="0 0 300 200" role="img" aria-label="Cuadrante de régimen: boom inflacionario desplazándose hacia estanflación"></svg>
+    </div>
+  </div>
+  <div class="brainstage" id="brainstage">
+    <canvas id="brain" role="img" aria-label="Cerebro 3D de la economía. Cuerpo naranja: boom inflacionario con tensión. Cuatro venas rojas, una naranja, una verde y una gris."></canvas>
+    <p class="bstatus" id="bstatus" role="status">Cargando cerebro 3D…</p>
+    <span class="bhint">Arrastra para girar · elige una familia para iluminar su vena</span>
+  </div>
+  <div class="ccol">
+    <div class="cpanel famlist" id="famlist" style="padding:10px 12px">
+      <p class="grp bear-t">En contra</p>
+      <button data-ch="0" class="fb"><i style="background:var(--bear)"></i>Inflación<small>PCE acelerando</small></button>
+      <button data-ch="2" class="fb"><i style="background:var(--bear)"></i>Bonos y Fed<small>descuenta subidas</small></button>
+      <button data-ch="3" class="fb"><i style="background:var(--bear)"></i>Sectores<small>lidera lo defensivo</small></button>
+      <button data-ch="4" class="fb"><i style="background:var(--bear)"></i>Precio<small>bajo EMA 50 y 200</small></button>
+      <p class="grp warn-t">En alerta</p>
+      <button data-ch="1" class="fb"><i style="background:var(--warn)"></i>Crecimiento<small>G7 sube; G20 y adelantados giran</small></button>
+      <p class="grp bull-t">A favor</p>
+      <button data-ch="5" class="fb"><i style="background:var(--bull)"></i>Amplitud<small>las 493 aguantan</small></button>
+      <p class="grp flat-t">Neutral</p>
+      <button data-ch="6" class="fb"><i style="background:var(--flat)"></i>Sentimiento<small>miedo sin capitulación</small></button>
+    </div>
+    <div class="cpanel" id="famdetail" aria-live="polite"></div>
+    <div class="cpanel flipline">
+      <span class="lbl">Qué cambiaría la tesis</span>
+      <p><span class="pill bear">Confirmaría</span> CLI G7 girando a la baja · XLF/XLP en −10 · curva 10Y−2Y en 0 · subsidios subiendo 3 semanas.</p>
+      <p><span class="pill bull">Anularía</span> PCE bajo su media · 2Y girando a la baja · impulso de amplitud 20→90 · XLY/XLP sobre sus dos EMA.</p>
+    </div>
+  </div>
+</section>
+<script>
+addEventListener('DOMContentLoaded',()=>{
+const FAM={
+ 0:['Inflación','r','PCE acelerando por tercer mes: la Fed no ayuda.',[['PCE','3,84 %','r','antes 3,67 %'],['PCE subyacente','3,26 %','r','máximo desde 2023'],['Sticky CPI','3,06 %','r','antes 2,78 %: inflación incrustada'],['IPC frente a su EMA 10','3,74 %','r','media 3,37 % · límite 4,25 %']]],
+ 1:['Crecimiento','o','La economía real aguanta, pero los adelantados empiezan a girar.',[['CLI G7 · principal','100,90','g','subiendo, cada vez más despacio'],['CLI G20','99,97','r','4 meses cayendo, bajo 100'],['Subsidios (media 4 sem.)','196.000','g','mínimo del año'],['Permisos de construcción','−8,5 %','r','en el año'],['Confianza Michigan','48,0','r','muy baja']]],
+ 2:['Bonos y Fed','r','El 2Y se adelanta a la Fed y descuenta más subidas.',[['Bono 2 años','4,61 %','r','Fed 4,00 %: +0,61'],['Curva 10Y−2Y','+0,25','o','aplanándose hacia 0'],['Diferencial bonos basura','3,77 %','r','máximo del año']]],
+ 3:['Sectores','r','El dinero se refugia en lo defensivo y en el value.',[['XLY/XLP','1,294','r','bajo EMA 50 (1,314) y EMA 200 (1,358)'],['Regla del −10','XLI −4,2','o','tocó −14,4; XLF sin llegar'],['XLI/XLP a 12 meses','−7,7 %','r','ciclo industrial negativo'],['Dow frente a Nasdaq','−6,6 / −14,4 %','r','lidera el value']]],
+ 4:['Precio','r','Rebote por debajo de las medias.',[['S&P 500','7.297','r','EMA 50 7.512 · EMA 200 7.355'],['SOX (semiconductores)','9.187','r','bajo 10.500, −37 % desde junio']]],
+ 5:['Amplitud','g','Los gigantes soltaron la cuerda; el resto del mercado aguanta.',[['Magníficas 7 desde el techo','−9,7 %','r','Nvidia −37 %, Alphabet −21 %'],['Las otras 493','+3,4 %','g','el equiponderado sube +2,8 %'],['% de acciones sobre su media 50','63 %','n','tocó 21 % el 30-sep'],['Mínimos de 1 año esta semana','7','g','en octubre fueron 147']]],
+ 6:['Sentimiento','n','Miedo sin capitulación.',[['VIX','23,8','n','pico 35,9 el 20-nov'],['Put/call','—','n','pendiente de fuente']]]
+};
+function showFamily(ch){
+  window.currentFamily=ch;
+  const [t,c,lead,rows]=FAM[ch]; const col={r:'bear',o:'warn',g:'bull',n:'flat'}[c];
+  document.getElementById('famdetail').innerHTML=`<span class="lbl">Familia seleccionada</span><h3 style="color:var(--${col})">${t}</h3><p class="muted" style="font-size:.9rem">${lead}</p>`+rows.map(([n,v,k,s])=>`<div class="drow"><span>${n}</span><b class="${k}">${v}</b><small>${s}</small></div>`).join('');
+  document.querySelectorAll('#famlist .fb').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.ch===ch)));
+  window.dispatchEvent(new CustomEvent('family',{detail:ch}));
+}
+document.querySelectorAll('#famlist .fb').forEach(b=>b.addEventListener('click',()=>showFamily(+b.dataset.ch)));
+showFamily(0);
+let prevView=null;
+function route(){
+  const v=location.hash==='#cerebro'?'cerebro':'radar';
+  if(prevView&&prevView!==v) window.scrollTo(0,0); prevView=v;
+  document.getElementById('radar').hidden=v!=='radar'; document.getElementById('cerebro').hidden=v!=='cerebro';
+  document.getElementById('subbar').hidden=v!=='radar';
+  document.querySelectorAll('.tabs a[data-view]').forEach(a=>a.classList.toggle('on',a.dataset.view===v));
+  if(v==='cerebro'){window.startBrain&&window.startBrain();}
+}
+addEventListener('hashchange',()=>{ if(location.hash==='#cerebro'||location.hash==='#radar'||location.hash==='') route(); else if(document.getElementById('radar').hidden){document.getElementById('radar').hidden=false;document.getElementById('cerebro').hidden=true;document.getElementById('subbar').hidden=false;document.querySelectorAll('.tabs a[data-view]').forEach(a=>a.classList.toggle('on',a.dataset.view==='radar'));}});
+route();
+(function(){const svg=document.getElementById('cquad'),q=DATA.quad,W=300,H=200,cx=W/2,cy=H/2;
+ const mx=Math.max(...q.x.map(Math.abs))*1.6,my=Math.max(...q.y.map(Math.abs))*1.4,X=v=>cx+(W/2-14)*v/mx,Y=v=>cy-(H/2-14)*v/my;
+ const z=(x,y,f,l,ax,ay,an)=>`<rect x="${x}" y="${y}" width="${cx}" height="${cy}" fill="${f}"/><text x="${ax}" y="${ay}" text-anchor="${an}" fill="#f0f2f4" font-size="10" font-family="IBM Plex Sans Condensed, sans-serif">${l}</text>`;
+ let o=z(0,0,'rgba(255,124,131,.10)','Estanflación',6,14,'start')+z(cx,0,'rgba(245,161,58,.14)','Boom inflacionario',W-6,14,'end')+z(0,cy,'rgba(129,170,188,.08)','Recesión deflacionaria',6,H-6,'start')+z(cx,cy,'rgba(86,219,160,.09)','Boom desinflacionario',W-6,H-6,'end');
+ o+=`<line x1="0" x2="${W}" y1="${cy}" y2="${cy}" stroke="#2a3640"/><line x1="${cx}" x2="${cx}" y1="0" y2="${H}" stroke="#2a3640"/>`;
+ const pts=q.x.map((x,i)=>[X(x),Y(q.y[i])]);o+=`<polyline fill="none" stroke="#ffad33" stroke-dasharray="3 3" points="${pts.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}"/>`;
+ pts.forEach((p,i)=>{const L=i===pts.length-1;o+=`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${L?5:2.2}" fill="${L?'#ffad33':'#07090b'}" stroke="#ffad33"/>`});
+ svg.innerHTML=o})();
+});
+</script>
