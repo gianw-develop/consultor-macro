@@ -97,3 +97,7 @@
 textarea.h-input{resize:vertical}
 .calc-form{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:start}
 .calc-form label{display:grid;gap:5px;font-size:14px;color:var(--muted)}
+.h-ticker{display:flex;gap:20px;overflow-x:auto;white-space:nowrap;font-family:var(--font-mono);font-size:13px;color:var(--muted);padding:9px 0;border-bottom:1px solid var(--line);scrollbar-width:none}
+.h-ticker::-webkit-scrollbar{display:none}
+.h-ticker b{color:var(--text);font-weight:500}
+.h-ticker em{font-style:normal}.h-ticker .up{color:var(--green)}.h-ticker .dn{color:var(--red)}

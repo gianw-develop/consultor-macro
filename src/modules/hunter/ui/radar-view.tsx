@@ -45,6 +45,7 @@ export function RadarView({ r }: { r: Reading }) {
       <span className="brand-l">Radar Cazador · EE. UU.</span>
       <nav className="hunter-dots" aria-label="Secciones del radar">{[1, 2, 3, 4, 5, 6, 7, 8].map(i => <a key={i} href={`#p${i}`}>{i}</a>)}</nav>
     </div>
+    <div className="h-ticker" aria-label="Precios al último cierre">{r.ticker.map(t => <span key={t.label}>{t.label} <b>{t.value}</b>{t.change !== null && <em className={t.change >= 0 ? "up" : "dn"}> {fmt(t.change, 1, { sign: true, unit: " %" })}</em>}</span>)}</div>
     <div className="hunter" style={{ marginTop: 24 }}>
       <section id="inicio">
         <div>

@@ -37,6 +37,7 @@ export type Reading = {
   agenda: AgendaItem[];
   answers: Record<string, { pill: string; tone: CardTone; text: string }>;
   takes: Record<string, string>;
+  ticker: { label: string; value: string; change: number | null }[];
 };
 
 const TONE_COLOR: Record<CardTone, string> = { bear: "--bear", bull: "--bull", warn: "--warn", flat: "--flat" };
@@ -234,8 +235,13 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     p7: "Nada de largos agresivos mientras el sesgo sea bajista; preferir value frente a growth; tamaño pequeño y salida definida. La decisión de entrar es tuya.",
   };
 
+  const tk = (label: string, sym: string, digits: number, unit = "") => { const s = close(sym); return { label, value: `${fmt(last(s)?.value, digits)}${unit}`, change: change(s, 1) }; };
+  const ticker = [tk("S&P 500", "^GSPC", 0), tk("Nasdaq 100", "^NDX", 0), tk("Dow", "^DJI", 0), tk("VIX", "^VIX", 1),
+    { label: "10 años", value: fmt(last(F("DGS10"))?.value, 2, { unit: " %" }), change: null }, { label: "2 años", value: fmt(y2Now, 2, { unit: " %" }), change: null },
+    tk("WTI", "CL=F", 1), tk("Oro", "GC=F", 0), tk("Dólar", "DX-Y.NYB", 1)];
+
   return {
-    asOf, fetchedAt: raw.fetchedAt, live,
+    asOf, fetchedAt: raw.fetchedAt, live, ticker,
     regime: { name, toward, body, x: cur.x, y: cur.y, trail },
     families, verdict: { ...verdict, red, mixed, green, neutral }, sentences: [s1, s2, s3],
     fed: { label: answers.p2.pill, text: fedLine }, cards, coincident, sectors, breadth,
