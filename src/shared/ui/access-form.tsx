@@ -40,11 +40,14 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
       try {
         const r = await fetch("/api/auth/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ access_token, refresh_token }) });
         if (!r.ok) throw new Error("Enlace no válido");
-        if (!cancelled) { setGranted(true); setTimeout(() => window.location.replace(destination), 600); }
+        if (cancelled) return;
+        // Con la sesión también en memoria se puede ofrecer activar Face ID en este dispositivo.
+        if (supabase && window.PublicKeyCredential && !flag.get() && !(await supabase.auth.setSession({ access_token, refresh_token })).error) { setMessage(""); setMode("offer"); return; }
+        setGranted(true); setTimeout(() => window.location.replace(destination), 600);
       } catch (error) { if (!cancelled) setMessage((error instanceof Error ? error.message : "Sin conexión").toUpperCase()); }
     })();
     return () => { cancelled = true; };
-  }, [destination]);
+  }, [destination, supabase]);
 
   const fail = (error: unknown) => { setMessage((error instanceof Error && error.message ? error.message : "Sin conexión").toUpperCase().replace(/\.$/, "")); setBusy(false); };
   const go = () => { setGranted(true); setTimeout(() => window.location.replace(destination), 600); };
