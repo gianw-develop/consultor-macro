@@ -1,6 +1,14 @@
-import { Brain } from "../../../modules/annienexus/brain";
-import { loadMacroSnapshot } from "../../../modules/annienexus/macro-loader";
-import { makeReadingInput } from "../../../modules/annienexus/reading-data";
-import { evaluateEconomicReading } from "../../../modules/annienexus/economic-reading";
+import type { Metadata } from "next";
+import { after } from "next/server";
+import { getHunterReading } from "../../../modules/hunter/sources";
+import { CerebroView } from "../../../modules/hunter/ui/cerebro-view";
+
+export const metadata: Metadata = { title: "Cerebro · AWNexus" };
 export const dynamic = "force-dynamic";
-export default async function Page(){const now=new Date().toISOString();return <Brain reading={evaluateEconomicReading(makeReadingInput(await loadMacroSnapshot()),now)}/>;}
+export const maxDuration = 30;
+
+export default async function Page() {
+  const { reading, pending } = await getHunterReading();
+  if (pending) after(() => pending);
+  return <CerebroView r={reading} />;
+}
