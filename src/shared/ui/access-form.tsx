@@ -29,6 +29,23 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
     return () => { clearInterval(t); clearTimeout(first); };
   }, []);
 
+  // Enlace del correo: Supabase devuelve la sesión en el fragmento (#access_token=…). Se entrega al servidor y se borra de la barra.
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const access_token = hash.get("access_token"), refresh_token = hash.get("refresh_token");
+    if (!access_token || !refresh_token) return;
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    let cancelled = false;
+    (async () => {
+      try {
+        const r = await fetch("/api/auth/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ access_token, refresh_token }) });
+        if (!r.ok) throw new Error("Enlace no válido");
+        if (!cancelled) { setGranted(true); setTimeout(() => window.location.replace(destination), 600); }
+      } catch (error) { if (!cancelled) setMessage((error instanceof Error ? error.message : "Sin conexión").toUpperCase()); }
+    })();
+    return () => { cancelled = true; };
+  }, [destination]);
+
   const fail = (error: unknown) => { setMessage((error instanceof Error && error.message ? error.message : "Sin conexión").toUpperCase().replace(/\.$/, "")); setBusy(false); };
   const go = () => { setGranted(true); setTimeout(() => window.location.replace(destination), 600); };
   async function handOff(session: Session | null) {
@@ -42,7 +59,7 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
     e.preventDefault(); if (busy || !supabase) return;
     setBusy(true); setMessage("");
     try {
-      const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } });
+      const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/acceso` } });
       if (error) throw new Error(error.status === 429 ? "Demasiados intentos. Espera unos minutos" : "No se pudo enviar el código");
       setMode("code"); setBusy(false); setMessage("");
     } catch (error) { fail(error); }
