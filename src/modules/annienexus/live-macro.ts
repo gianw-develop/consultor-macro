@@ -10,7 +10,8 @@ import { parseLiveCli, parseFredCsv, parseYahooCloses, type LiveMacro, type Live
 export type { LiveMacro };
 
 const REVALIDATE = 60 * 60;
-const HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; consultormacro/1.0)", Accept: "text/csv,application/json,*/*" };
+// Accept-Language explícito: el servidor de la OCDE responde 500 al "*" que manda fetch por defecto.
+const HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; consultormacro/1.0)", Accept: "text/csv,application/json,*/*", "Accept-Language": "en" };
 
 async function text(url: string): Promise<string | null> {
   try {

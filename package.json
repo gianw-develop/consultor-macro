@@ -12,7 +12,10 @@
     "data:refresh": "tsc -p tsconfig.foundation.json && node scripts/refresh-macro.mjs",
     "test:macro": "tsc -p tsconfig.foundation.json && node --test tests/macro.test.cjs",
     "preview": "ANNIENEXUS_LOCAL_PREVIEW=1 next start --hostname 127.0.0.1 --port 3017",
-    "test:notebook": "tsc -p tsconfig.foundation.json && node --test tests/notebook.test.cjs"
+    "test:notebook": "tsc -p tsconfig.foundation.json && node --test tests/notebook.test.cjs",
+    "hunter:snapshot": "tsc -p tsconfig.foundation.json && node scripts/hunter-snapshot.mjs",
+    "hunter:breadth": "python3 scripts/hunter_breadth.py",
+    "test:hunter": "tsc -p tsconfig.foundation.json && node --test tests/hunter.test.cjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Amplitud del Radar Cazador ("la cuerda") sobre los componentes del S&P 500 y del Dow.
+
+Escribe src/modules/hunter/breadth.json. Fuentes: Yahoo Finance (precios) y la lista pública de
+componentes del S&P 500. La lista del Dow se comprueba contra el índice oficial (divisor constante).
+Uso: python3 scripts/hunter_breadth.py   (requiere pandas)
+"""
+import io, json, os, sys, time, urllib.request, urllib.parse
+import concurrent.futures as cf
+import pandas as pd
+
+H = {"User-Agent": "Mozilla/5.0"}
+OUT = os.path.join(os.path.dirname(__file__), "..", "src", "modules", "hunter", "breadth.json")
+M7 = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA"]
+# Dow 30 desde el 29-jun-2026 (entra Alphabet, sale Verizon). Se verifica abajo contra ^DJI.
+DOW = ["AAPL", "AMGN", "AMZN", "AXP", "BA", "CAT", "CRM", "CSCO", "CVX", "DIS", "GS", "HD", "HON", "IBM", "JNJ", "JPM", "KO", "MCD", "MMM", "MRK", "MSFT", "NKE", "NVDA", "PG", "SHW", "TRV", "UNH", "V", "WMT", "GOOGL"]
+
+
+def yahoo(sym, rng="2y"):
+    for k in range(3):
+        try:
+            u = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range={rng}&interval=1d"
+            r = json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=30))["chart"]["result"][0]
+            s = pd.Series(r["indicators"]["quote"][0]["close"], index=pd.to_datetime(r["timestamp"], unit="s").normalize())
+            return sym, s[~s.index.duplicated()].astype(float)
+        except Exception:
+            time.sleep(1 + k)
+    return sym, None
+
+
+def main():
+    cons = pd.read_csv(io.StringIO(urllib.request.urlopen(urllib.request.Request(
+        "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv", headers=H), timeout=30).read().decode()))
+    syms = sorted(set([s.replace(".", "-") for s in cons["Symbol"]] + DOW + ["^GSPC", "^DJI", "QQQ", "QQEW", "SPY", "RSP"]))
+    with cf.ThreadPoolExecutor(8) as ex:
+        data = {s: v for s, v in ex.map(yahoo, syms) if v is not None}
+    px = pd.DataFrame(data).sort_index().ffill(limit=3)
+    sp_cols = [s.replace(".", "-") for s in cons["Symbol"] if s.replace(".", "-") in px.columns]
+    sp = px[sp_cols]
+    spx = px["^GSPC"].dropna()
+    peak = spx.tail(252).idxmax()
+    last = px.index[-1]
+    since = lambda s: (px[s].iloc[-1] / px[s].loc[:peak].iloc[-1] - 1) * 100
+    pk = (sp.iloc[-1] / sp.loc[:peak].iloc[-1] - 1) * 100
+    rest = [c for c in sp_cols if c not in M7 + ["GOOG"]]
+
+    # Dow: verificar la lista (el cociente índice/suma de precios debe ser constante)
+    dsum = px[DOW].sum(axis=1)
+    k = (px["^DJI"] / dsum).loc["2026-06-29":].dropna()
+    if k.std() / k.mean() > 1e-3:
+        print("AVISO: la lista del Dow no reproduce el índice; revisar cambios de composición", file=sys.stderr)
+    kk = float(k.iloc[-1])
+    dpeak = px["^DJI"].dropna().tail(252).idxmax()
+    contrib = ((px[DOW].iloc[-1] - px[DOW].loc[:dpeak].iloc[-1]) * kk).sort_values()
+
+    sma = sp.rolling(50).mean(); valid = sma.notna() & sp.notna()
+    pct = (((sp > sma) & valid).sum(axis=1) / valid.sum(axis=1).where(valid.sum(axis=1) > 400) * 100).dropna()
+    hi = (sp >= sp.rolling(252, min_periods=200).max()).sum(axis=1)
+    lo = (sp <= sp.rolling(252, min_periods=200).min()).sum(axis=1)
+    wk = pd.DataFrame({"h": hi, "l": lo}).resample("W-FRI").sum().tail(16)
+    recent = pct.tail(63)
+
+    out = {
+        "asOf": last.strftime("%Y-%m-%d"), "peak": peak.strftime("%Y-%m-%d"),
+        "m7": round(float(pk[M7].mean()), 2), "rest": round(float(pk[rest].mean()), 2),
+        "spx": round(float(since("^GSPC")), 2), "ew": round(float(since("RSP")), 2),
+        "qqq": round(float(since("QQQ")), 2), "qqew": round(float(since("QQEW")), 2),
+        "m7detail": [[s, round(float(pk[s]), 1)] for s in M7],
+        "dow": {"peak": dpeak.strftime("%Y-%m-%d"), "points": round(float(contrib.sum())),
+                "top": [[s, round(float(v))] for s, v in list(contrib.head(3).items()) + list(contrib.tail(2).items())],
+                "median": round(float(((px[DOW].iloc[-1] / px[DOW].loc[:dpeak].iloc[-1] - 1) * 100).median()), 1)},
+        "pct50": round(float(pct.iloc[-1]), 1), "pct50Min": round(float(recent.min()), 1), "pct50MinDate": recent.idxmin().strftime("%Y-%m-%d"),
+        "pct50Weekly": [round(float(v), 1) for v in pct.resample("W-FRI").last().tail(52)],
+        "newhl": {"d": [i.strftime("%Y-%m-%d") for i in wk.index], "h": [int(v) for v in wk.h], "l": [int(v) for v in wk.l]},
+    }
+    json.dump(out, open(OUT, "w"))
+    print(json.dumps({k: out[k] for k in ["asOf", "peak", "m7", "rest", "pct50"]}))
+
+
+if __name__ == "__main__":
+    main()
