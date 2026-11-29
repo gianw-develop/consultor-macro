@@ -62,3 +62,6 @@
  .terminal-theme .demo-badge{display:none}
  .faceid-btn{font-size:11px;padding:7px 8px}
 }
+.settings-link{font:500 13px var(--font-mono);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:8px 11px;min-height:38px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.settings-link:hover,.settings-link[aria-current=page]{color:var(--amber);border-color:#ffad3366}
+@media(max-width:600px){.settings-link span{display:none}.settings-link{font-size:18px;padding:6px 10px}}

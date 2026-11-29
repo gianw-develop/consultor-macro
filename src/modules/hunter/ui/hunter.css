@@ -101,3 +101,8 @@ textarea.h-input{resize:vertical}
 .h-ticker::-webkit-scrollbar{display:none}
 .h-ticker b{color:var(--text);font-weight:500}
 .h-ticker em{font-style:normal}.h-ticker .up{color:var(--green)}.h-ticker .dn{color:var(--red)}
+.h-cta{justify-self:start;background:var(--amber);color:#07090b;font:600 14px var(--font-mono);border-radius:8px;padding:12px 16px;min-height:46px}
+.h-cta:disabled{opacity:.6}
+.h-mini-btn{justify-self:start;font:500 12px var(--font-mono);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:36px}
+.h-mini-btn:hover:not(:disabled){color:var(--bear);border-color:var(--bear)}
+.hunter .h-panel h2{font-size:20px!important}
