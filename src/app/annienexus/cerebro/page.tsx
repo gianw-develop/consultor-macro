@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { after } from "next/server";
 import { getHunterReading } from "../../../modules/hunter/sources";
 import { CerebroView } from "../../../modules/hunter/ui/cerebro-view";
 
 export const metadata: Metadata = { title: "Cerebro · AWNexus" };
-export const dynamic = "force-dynamic";
+// Página ya construida y servida al instante; se regenera sola cada 15 minutos (el acceso lo sigue comprobando el proxy).
+export const dynamic = "force-static";
+export const revalidate = 900;
 export const maxDuration = 30;
 
 export default async function Page() {
-  const { reading, pending } = await getHunterReading();
-  if (pending) after(() => pending);
+  const { reading } = await getHunterReading(9000);
   return <CerebroView r={reading} />;
 }

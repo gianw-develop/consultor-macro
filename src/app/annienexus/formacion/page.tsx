@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { Learning } from "../../../modules/annienexus/learning";
 import library from "../../../modules/annienexus/published-library.json";
 export default async function Page({searchParams}:{searchParams:Promise<{leccion?:string}>}){
