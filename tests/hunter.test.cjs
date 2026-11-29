@@ -49,3 +49,26 @@ test('a missing live series falls back to the backup copy', () => {
   const fresh = { ...baseline, fred: { ...baseline.fred, PCEPI: [] } };
   assert.equal(mergeRaw(fresh, baseline).fred.PCEPI.length, baseline.fred.PCEPI.length);
 });
+
+const { positionSize, convertLines, REGIME_LIMITS } = require('../.foundation-test-build/modules/hunter/risk.js');
+test('position size: 200k, 1 %, S&P entry 7300 stop 7050 at $1/point', () => {
+  const r = positionSize({ capital: 200000, riskPct: 1, entry: 7300, stop: 7050, valuePerPoint: 1, side: 'long', target: 7800 });
+  assert.equal(r.error, '');
+  assert.equal(r.riskMoney, 2000);
+  assert.equal(r.lots, 8);
+  assert.equal(r.nominal, 58400);
+  assert.equal(r.rr, 2);
+});
+test('position size rejects a stop on the wrong side and absurd risk', () => {
+  assert.match(positionSize({ capital: 200000, riskPct: 1, entry: 7300, stop: 7400, valuePerPoint: 1, side: 'long' }).error, /stop/);
+  assert.match(positionSize({ capital: 200000, riskPct: 1, entry: 7300, stop: 7200, valuePerPoint: 1, side: 'short' }).error, /stop/);
+  assert.match(positionSize({ capital: 200000, riskPct: 25, entry: 7300, stop: 7200, valuePerPoint: 1, side: 'long' }).error, /10 %/);
+});
+test('pasted level lists convert known symbols and flag the rest', () => {
+  const out = convertLines('QQQ 600 call wall\nXYZ 10\n7.700\nSPX 7.700', { QQQ: { factor: 41.1, destination: 'US100.cash' }, SPX: { factor: 1, destination: 'US500.cash' } });
+  assert.equal(out[0].value, 24660); assert.equal(out[0].label, 'call wall');
+  assert.equal(out[1].value, null);
+  assert.equal(out[2].symbol, null);
+  assert.equal(out[3].value, null);
+  assert.ok(REGIME_LIMITS['Boom desinflacionario'].risk > REGIME_LIMITS['Estanflación'].risk);
+});
