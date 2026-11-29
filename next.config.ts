@@ -13,7 +13,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() { return [{ source: "/:path*", headers: securityHeaders }]; },
-  outputFileTracingIncludes: { "/api/learning/*": ["./private/learning-published/**/*"], "/annienexus": ["./data/macro/latest.json"] },
+  outputFileTracingIncludes: { "/api/learning/*": ["./private/learning-published/**/*"], "/annienexus/regimen": ["./data/macro/latest.json"], "/annienexus/cerebro": ["./data/macro/latest.json"] },
 };
 
 export default nextConfig;

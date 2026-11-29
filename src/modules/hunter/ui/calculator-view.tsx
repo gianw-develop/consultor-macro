@@ -1,6 +1,6 @@
 "use client";
 /** Calculadora AWNexus: conversor de niveles con referencias del día, tamaño de posición y riesgo por régimen. */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { REGIME_LIMITS, convertLines, positionSize, type Regime } from "../risk";
 import { fmt } from "../math";
 import { Balance } from "./balance";
@@ -26,13 +26,18 @@ export function CalculatorView({ refs, regime, verdict, bearish }: { refs: Refs;
   const [levels, setLevels] = useState<Record<string, string>>({ SPX: "", QQQ: "", DIA: "", GLD: "" });
   const [paste, setPaste] = useState("");
   const lim = REGIME_LIMITS[regime];
-  const [f, setF] = useState({ capital: "200000", risk: String(lim.risk), instrument: "US500.cash", side: "long" as "long" | "short", entry: "", stop: "", target: "", vpp: "1" });
-  useEffect(() => { const c = store.get("awn-calc-capital"); if (c) setF(x => ({ ...x, capital: c })); }, []);
-  useEffect(() => { const v = store.get(`awn-vpp-${f.instrument}`); setF(x => ({ ...x, vpp: v ?? String(INSTRUMENTS[f.instrument].vpp) })); }, [f.instrument]);
+  const [form, setF] = useState({ capital: null as string | null, risk: String(lim.risk), instrument: "US500.cash", side: "long" as "long" | "short", entry: "", stop: "", target: "" });
+  const [vppEdit, setVppEdit] = useState<Record<string, string>>({});
+  // Capital y valor por punto guardados en este dispositivo (se leen sin efectos, también al volver a la página).
+  const noop = () => () => {};
+  const storedCapital = useSyncExternalStore(noop, () => store.get("awn-calc-capital"), () => null);
+  const storedVpp = useSyncExternalStore(noop, () => store.get(`awn-vpp-${form.instrument}`), () => null);
+  const f = { ...form, capital: form.capital ?? storedCapital ?? "200000", vpp: vppEdit[form.instrument] ?? storedVpp ?? String(INSTRUMENTS[form.instrument].vpp) };
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const v = e.target.value; setF(x => ({ ...x, [k]: v }));
+    const v = e.target.value;
+    if (k === "vpp") { setVppEdit(x => ({ ...x, [form.instrument]: v })); store.set(`awn-vpp-${form.instrument}`, v); return; }
+    setF(x => ({ ...x, [k]: v }));
     if (k === "capital") store.set("awn-calc-capital", v);
-    if (k === "vpp") store.set(`awn-vpp-${f.instrument}`, v);
   };
   const size = positionSize({ capital: num(f.capital), riskPct: num(f.risk), entry: num(f.entry), stop: num(f.stop), target: f.target ? num(f.target) : undefined, valuePerPoint: num(f.vpp), side: f.side });
   const lines = useMemo(() => convertLines(paste, Object.fromEntries(CONV.map(c => [c.symbol, { factor: factor(c.symbol), destination: c.destination }]))), [paste]); // eslint-disable-line react-hooks/exhaustive-deps

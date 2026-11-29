@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 import { Brand } from "./brand";
 import { DotMatrix } from "./dot-matrix";
@@ -17,16 +17,16 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
   const [clock, setClock] = useState("");
   const [mode, setMode] = useState<Mode>("email");
   const [email, setEmail] = useState("");
-  const [passkeys, setPasskeys] = useState(false);
-  const [hasPasskey, setHasPasskey] = useState(false);
+  const noop = () => () => {};
+  const passkeys = useSyncExternalStore(noop, () => !!window.PublicKeyCredential, () => false);
+  const hasPasskey = useSyncExternalStore(noop, flag.get, () => false);
   // Cliente del navegador sin persistencia: la sesión se entrega al servidor, que la guarda en cookies httpOnly.
   const supabase = useMemo(() => supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) : null, [supabaseUrl, supabaseKey]);
 
   useEffect(() => {
     const tick = () => setClock(new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "America/New_York", hour12: false }).format(new Date()));
-    tick(); const t = setInterval(tick, 1000);
-    setPasskeys(typeof window !== "undefined" && !!window.PublicKeyCredential); setHasPasskey(flag.get());
-    return () => clearInterval(t);
+    const t = setInterval(tick, 1000); const first = setTimeout(tick, 0);
+    return () => { clearInterval(t); clearTimeout(first); };
   }, []);
 
   const fail = (error: unknown) => { setMessage((error instanceof Error && error.message ? error.message : "Sin conexión").toUpperCase().replace(/\.$/, "")); setBusy(false); };
