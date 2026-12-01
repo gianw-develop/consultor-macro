@@ -20,15 +20,15 @@ function limiter(n: number) {
   };
 }
 
-/** Hasta 3 intentos ante errores pasajeros (429, 5xx, red), con espera creciente. */
-async function get(url: string, timeoutMs = 12_000): Promise<string | null> {
-  for (let attempt = 0; attempt < 3; attempt++) {
+/** Hasta `tries` intentos ante errores pasajeros (429, 5xx, red), con espera creciente. */
+async function get(url: string, timeoutMs = 12_000, tries = 3): Promise<string | null> {
+  for (let attempt = 0; attempt < tries; attempt++) {
     if (attempt) await new Promise(r => setTimeout(r, 600 * attempt + Math.random() * 400));
     try {
       const r = await fetch(url, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
       if (r.ok) return await r.text();
       if (r.status !== 429 && r.status < 500) return null;
-    } catch { /* reintento */ }
+    } catch { return null; } // tiempo agotado o red caída: no se reintenta
   }
   return null;
 }
@@ -64,22 +64,105 @@ export function parseCli(csv: string): Raw["cli"] {
   return out;
 }
 
-export type FetchResult = { raw: Raw; ok: number; total: number; fredOk: number; yahooOk: number; cliOk: boolean };
+/** Histórico de Nasdaq (sirve desde servidores donde Yahoo devuelve 429). Fechas MM/DD/YYYY y cierres con "$" y ",". */
+export function parseNasdaq(json: string): Point[] {
+  try {
+    const rows: unknown = JSON.parse(json)?.data?.tradesTable?.rows;
+    if (!Array.isArray(rows)) return [];
+    const out = rows.flatMap((r: { date?: string; close?: string }) => {
+      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(r?.date ?? ""), v = Number(String(r?.close ?? "").replace(/[$,]/g, ""));
+      return m && Number.isFinite(v) && v > 0 ? [{ period: `${m[3]}-${m[1]}-${m[2]}`, value: v }] : [];
+    });
+    return out.sort((x, y) => x.period.localeCompare(y.period));
+  } catch { return []; }
+}
 
-export async function fetchRaw(now = new Date()): Promise<FetchResult> {
-  const start = `${now.getUTCFullYear() - 3}-01-01`;
-  const fredSlot = limiter(6), yahooSlot = limiter(8);
-  const fredJobs = FRED_SERIES.map(async id => [id, parseFred(await fredSlot(() => get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${start}`)) ?? "")] as const);
-  const yahooJobs = YAHOO_SERIES.map(async s => [s, parseYahoo(await yahooSlot(() => get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=2y&interval=1d`)) ?? "")] as const);
+/** Histórico oficial del VIX en CBOE (CSV con DATE MM/DD/YYYY y CLOSE). */
+export function parseCboe(csv: string, since: string): Point[] {
+  const lines = csv.trim().split(/\r?\n/), head = lines[0]?.split(",") ?? [];
+  const d = head.indexOf("DATE"), c = head.indexOf("CLOSE");
+  if (d < 0 || c < 0) return [];
+  return lines.slice(1).flatMap(l => {
+    const x = l.split(","), m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(x[d] ?? ""), v = Number(x[c]);
+    const period = m ? `${m[3]}-${m[1]}-${m[2]}` : "";
+    return m && period >= since && Number.isFinite(v) && v > 0 ? [{ period, value: v }] : [];
+  });
+}
+
+/** API oficial de FRED (JSON). Solo se usa si hay FRED_API_KEY: la descarga CSV no responde desde Vercel. */
+export function parseFredApi(json: string): Point[] {
+  try {
+    const obs: unknown = JSON.parse(json)?.observations;
+    if (!Array.isArray(obs)) return [];
+    return obs.flatMap((o: { date?: string; value?: string }) => { const n = Number(o?.value); return /^\d{4}-\d{2}-\d{2}$/.test(o?.date ?? "") && o?.value !== "." && Number.isFinite(n) ? [{ period: o.date as string, value: n }] : []; });
+  } catch { return []; }
+}
+
+// Respaldo de precios cuando Yahoo no responde: ETF e índices de Nasdaq; VIX de CBOE.
+const NASDAQ: Record<string, [string, "etf" | "index"]> = {
+  ...Object.fromEntries(["XLY", "XLP", "XLI", "XLF", "XLK", "XLC", "XLB", "XLE", "XLRE", "XLV", "XLU", "IWM", "SPY", "QQQ", "DIA", "GLD"].map(t => [t, [t, "etf"] as [string, "etf"]])),
+  "^NDX": ["NDX", "index"], "^SOX": ["SOX", "index"],
+};
+// Índices sin licencia en Nasdaq: se prolongan con su ETF, escalado en el último día común con la copia.
+const PROXY: Record<string, string> = { "^GSPC": "SPY", "^DJI": "DIA", "GC=F": "GLD" };
+
+/** Prolonga `index` (copia) con los movimientos del ETF fresco a partir del último día que ambos comparten. */
+export function extendWithEtf(index: Point[], etf: Point[]): Point[] {
+  const byDate = new Map(etf.map(p => [p.period, p.value]));
+  for (let k = index.length - 1; k >= 0; k--) {
+    const e = byDate.get(index[k].period);
+    if (!e) continue;
+    const f = index[k].value / e;
+    return [...index.slice(0, k + 1), ...etf.filter(p => p.period > index[k].period).map(p => ({ period: p.period, value: p.value * f }))];
+  }
+  return [];
+}
+
+export type FetchResult = { raw: Raw; ok: number; total: number; fredOk: number; yahooOk: number; cliOk: boolean; altOk: number; via: string[] };
+
+export async function fetchRaw(now = new Date(), backup?: Raw, fredKey = process.env.FRED_API_KEY): Promise<FetchResult> {
+  const start = `${now.getUTCFullYear() - 3}-01-01`, today = now.toISOString().slice(0, 10), since2y = `${now.getUTCFullYear() - 2}-${today.slice(5)}`;
+  const fredSlot = limiter(6), yahooSlot = limiter(8), nasdaqSlot = limiter(6);
+  const via: string[] = [];
+
+  const fredOne = async (id: string, timeout?: number) => fredKey
+    ? parseFredApi(await get(`https://api.stlouisfed.org/fred/series/observations?series_id=${id}&api_key=${encodeURIComponent(fredKey)}&file_type=json&observation_start=${start}`, timeout) ?? "")
+    : parseFred(await get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${start}`, timeout) ?? "");
+  // FRED: una serie de prueba primero; si no responde, no se espera a las demás (desde Vercel la descarga CSV se cuelga).
+  const fredBlock = async () => {
+    const canary = await fredOne(FRED_SERIES[0], 6_000);
+    if (!canary.length) return { fred: FRED_SERIES.map(id => [id, [] as Point[]] as const), alt: [] as (readonly [string, Point[]])[] };
+    via.push(fredKey ? "FRED API" : "FRED");
+    const rest = await Promise.all(FRED_SERIES.slice(1).map(async id => [id, await fredSlot(() => fredOne(id))] as const));
+    const alt = await Promise.all(Object.entries(FRED_FALLBACK).map(async ([y, id]) => [y, await fredSlot(() => fredOne(id))] as const));
+    return { fred: [[FRED_SERIES[0], canary] as const, ...rest], alt };
+  };
+
+  const priceBlock = async () => {
+    const yahoo = await Promise.all(YAHOO_SERIES.map(async s => [s, parseYahoo(await yahooSlot(() => get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=2y&interval=1d`, 8_000, 2)) ?? "")] as const));
+    const map: Record<string, Point[]> = Object.fromEntries(yahoo);
+    const yahooOk = yahoo.filter(([, p]) => p.length > 0).length;
+    if (yahooOk) via.push("Yahoo");
+    let altOk = 0;
+    const missing = (s: string) => !map[s]?.length;
+    await Promise.all(Object.entries(NASDAQ).filter(([s]) => missing(s)).map(async ([s, [sym, cls]]) => {
+      const p = parseNasdaq(await nasdaqSlot(() => get(`https://api.nasdaq.com/api/quote/${encodeURIComponent(sym)}/historical?assetclass=${cls}&fromdate=${since2y}&todate=${today}&limit=9999`, 10_000)) ?? "");
+      if (p.length) { map[s] = p; altOk++; }
+    }));
+    if (missing("^VIX")) { const p = parseCboe(await get("https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv", 10_000) ?? "", since2y); if (p.length) { map["^VIX"] = p; altOk++; } }
+    if (altOk) via.push("Nasdaq/CBOE");
+    return { map, yahooOk, altOk };
+  };
+
   const cliJob = get(`https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI/G7+USA+G20.M.LI...AA...H?startPeriod=${now.getUTCFullYear() - 3}-01&dimensionAtObservation=AllDimensions&format=csvfilewithlabels`, 20_000);
-  const backupJobs = Object.entries(FRED_FALLBACK).map(async ([y, id]) => [y, parseFred(await fredSlot(() => get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${start}`)) ?? "")] as const);
-  const [fred, yahoo, cliCsv, alt] = await Promise.all([Promise.all(fredJobs), Promise.all(yahooJobs), cliJob, Promise.all(backupJobs)]);
+  const [{ fred, alt }, { map, yahooOk, altOk }, cliCsv] = await Promise.all([fredBlock(), priceBlock(), cliJob]);
   const cli = cliCsv ? parseCli(cliCsv) : { G7: [], G20: [], USA: [] };
-  const yahooMap: Record<string, Point[]> = Object.fromEntries(yahoo);
-  const fredOk = fred.filter(([, p]) => p.length > 0).length, yahooOk = yahoo.filter(([, p]) => p.length > 0).length;
-  for (const [y, p] of alt) if (!yahooMap[y]?.length && p.length) yahooMap[y] = p;
-  const raw: Raw = { fetchedAt: now.toISOString(), fred: Object.fromEntries(fred), yahoo: yahooMap, cli };
-  return { raw, ok: fredOk + yahooOk + (cli.G7.length ? 1 : 0), total: FRED_SERIES.length + YAHOO_SERIES.length + 1, fredOk, yahooOk, cliOk: cli.G7.length > 0 };
+  if (cli.G7.length) via.push("OCDE");
+  const fredOk = fred.filter(([, p]) => p.length > 0).length;
+  for (const [y, p] of alt) if (!map[y]?.length && p.length) map[y] = p;
+  if (backup) for (const [idx, etf] of Object.entries(PROXY)) if (!map[idx]?.length && map[etf]?.length) { const p = extendWithEtf(backup.yahoo[idx] ?? [], map[etf]); if (p.length) map[idx] = p; }
+  const raw: Raw = { fetchedAt: now.toISOString(), fred: Object.fromEntries(fred), yahoo: map, cli };
+  return { raw, ok: fredOk + yahooOk + altOk + (cli.G7.length ? 1 : 0), total: FRED_SERIES.length + YAHOO_SERIES.length + 1, fredOk, yahooOk, cliOk: cli.G7.length > 0, altOk, via };
 }
 
 /** Completa con la copia de respaldo cualquier serie que no haya llegado. */

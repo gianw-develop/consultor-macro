@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { ema, yoyMonthly, weekly, roc, fmt } = require('../.foundation-test-build/modules/hunter/math.js');
 const { computeReading } = require('../.foundation-test-build/modules/hunter/compute.js');
-const { parseFred, parseCli, mergeRaw } = require('../.foundation-test-build/modules/hunter/fetch-raw.js');
+const { parseFred, parseCli, mergeRaw, parseNasdaq, parseCboe, parseFredApi, extendWithEtf, fetchRaw, YAHOO_SERIES } = require('../.foundation-test-build/modules/hunter/fetch-raw.js');
 const baseline = require('../src/modules/hunter/baseline.json');
 const breadth = require('../src/modules/hunter/breadth.json');
 
@@ -71,4 +71,48 @@ test('pasted level lists convert known symbols and flag the rest', () => {
   assert.equal(out[2].symbol, null);
   assert.equal(out[3].value, null);
   assert.ok(REGIME_LIMITS['Boom desinflacionario'].risk > REGIME_LIMITS['Estanflación'].risk);
+});
+
+test('Nasdaq, CBOE and the FRED API are parsed into dated points', () => {
+  const nas = JSON.stringify({ data: { tradesTable: { rows: [{ date: '11/30/2026', close: '$120.29' }, { date: '11/28/2026', close: '1,119.50' }, { date: 'x', close: '$1' }] } } });
+  assert.deepEqual(parseNasdaq(nas), [{ period: '2026-11-28', value: 1119.5 }, { period: '2026-11-30', value: 120.29 }]);
+  assert.deepEqual(parseCboe('DATE,OPEN,HIGH,LOW,CLOSE\n01/02/1990,1,1,1,17.24\n11/30/2026,16,17,15,16.35', '2025-01-01'), [{ period: '2026-11-30', value: 16.35 }]);
+  assert.deepEqual(parseFredApi(JSON.stringify({ observations: [{ date: '2026-11-27', value: '3.51' }, { date: '2026-11-28', value: '.' }] })), [{ period: '2026-11-27', value: 3.51 }]);
+});
+
+test('an index without fresh data is extended with its ETF from the last common day', () => {
+  const idx = [{ period: '2026-11-26', value: 6800 }, { period: '2026-11-27', value: 6850 }];
+  const etf = [{ period: '2026-11-27', value: 685 }, { period: '2026-11-30', value: 690 }];
+  const out = extendWithEtf(idx, etf);
+  assert.equal(out.length, 3);
+  assert.equal(out[2].period, '2026-11-30');
+  assert.ok(Math.abs(out[2].value - 6900) < 1e-9);
+});
+
+test('from a server where FRED hangs and Yahoo answers 429, prices still arrive via Nasdaq/CBOE', async () => {
+  const real = global.fetch;
+  const ok = body => ({ ok: true, status: 200, text: async () => body });
+  global.fetch = async (url, opts) => {
+    const u = String(url);
+    if (u.includes('fred.stlouisfed.org')) return new Promise((_, rej) => opts.signal.addEventListener('abort', () => rej(new Error('timeout'))));
+    if (u.includes('yahoo.com')) return { ok: false, status: 429, text: async () => 'Too Many Requests' };
+    if (u.includes('api.nasdaq.com')) return ok(JSON.stringify({ data: { tradesTable: { rows: [{ date: '11/30/2026', close: '$100.00' }, { date: '11/27/2026', close: '$99.00' }] } } }));
+    if (u.includes('cboe.com')) return ok('DATE,OPEN,HIGH,LOW,CLOSE\n11/30/2026,16,17,15,16.35');
+    if (u.includes('oecd.org')) return ok('REF_AREA,TIME_PERIOD,OBS_VALUE\nG7,2026-10,100.4');
+    return { ok: false, status: 404, text: async () => '' };
+  };
+  const keepAlive = setInterval(() => {}, 1000); // AbortSignal.timeout no mantiene vivo el proceso
+  try {
+    const t = Date.now();
+    const r = await fetchRaw(new Date('2026-12-01T09:00:00Z'), baseline, '');
+    assert.ok(Date.now() - t < 9000, 'no espera a FRED más de lo necesario');
+    assert.equal(r.fredOk, 0);
+    assert.equal(r.yahooOk, 0);
+    assert.equal(r.altOk, 19); // 16 ETF + NDX + SOX + VIX
+    assert.equal(r.raw.yahoo['^VIX'].at(-1).value, 16.35);
+    assert.equal(r.raw.yahoo['^GSPC'].at(-1).period, '2026-11-30'); // S&P prolongado con SPY
+    assert.ok(r.raw.yahoo['^GSPC'].length > 100);
+    assert.ok(YAHOO_SERIES.every(s => s in r.raw.yahoo));
+    assert.ok(r.cliOk);
+  } finally { global.fetch = real; clearInterval(keepAlive); }
 });
