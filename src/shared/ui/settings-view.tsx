@@ -80,6 +80,7 @@ export function SettingsView({ email, supabaseUrl, supabaseKey }: { email: strin
 
   async function logout() {
     setBusy(true);
+    await fetch("/api/auth/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
     try { const r = await fetch("/api/auth/logout", { method: "POST" }); if (!r.ok) throw new Error(); window.location.replace("/acceso"); } catch { setBusy(false); }
   }
 

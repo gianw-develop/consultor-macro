@@ -19,6 +19,7 @@
     "hunter:resumen": "tsc -p tsconfig.foundation.json && node scripts/hunter-resumen.mjs"
   },
   "dependencies": {
+    "@neon/auth": "0.8.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.2",
     "next": "16.3.7",

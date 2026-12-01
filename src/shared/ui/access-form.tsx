@@ -10,7 +10,7 @@ type Mode = "email" | "code" | "password" | "offer";
 const PASSKEY_FLAG = "awn-passkey";
 const flag = { get() { try { return localStorage.getItem(PASSKEY_FLAG) === "1"; } catch { return false; } }, set() { try { localStorage.setItem(PASSKEY_FLAG, "1"); } catch { /* sin almacenamiento */ } } };
 
-export function AccessForm({ configured, destination = "/annienexus", notice, supabaseUrl, supabaseKey }: { configured: boolean; destination?: string; notice?: string; supabaseUrl?: string; supabaseKey?: string }) {
+export function AccessForm({ configured, destination = "/annienexus", notice, supabaseUrl, supabaseKey, codeByEmail = false }: { configured: boolean; destination?: string; notice?: string; supabaseUrl?: string; supabaseKey?: string; codeByEmail?: boolean }) {
   const [message, setMessage] = useState(notice ? NOTICE[notice] ?? "" : "");
   const [busy, setBusy] = useState(false);
   const [granted, setGranted] = useState(false);
@@ -58,9 +58,21 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
     if (!r.ok) throw new Error(j.error ?? "Acceso no autorizado");
   }
 
+  // Código de 6 cifras por correo (Neon Auth): el servidor solo lo envía a correos autorizados.
+  const post = (path: string, body: object) => fetch(`/api/auth/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
   async function sendCode(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); if (busy || !supabase) return;
+    e.preventDefault(); if (busy || (!supabase && !codeByEmail)) return;
     setBusy(true); setMessage("");
+    if (codeByEmail) {
+      try {
+        const r = await post("email-otp/send-verification-otp", { email: email.trim().toLowerCase(), type: "sign-in" });
+        if (!r.ok) throw new Error(r.status === 429 ? "Demasiados intentos. Espera unos minutos" : "No se pudo enviar el código");
+        setMode("code"); setBusy(false);
+      } catch (error) { fail(error); }
+      return;
+    }
+    if (!supabase) return;
     try {
       const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/acceso` } });
       if (error) throw new Error(error.status === 429 ? "Demasiados intentos. Espera unos minutos" : "No se pudo enviar el código");
@@ -69,9 +81,18 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
   }
 
   async function verifyCode(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); if (busy || !supabase) return;
+    e.preventDefault(); if (busy || (!supabase && !codeByEmail)) return;
     const token = String(new FormData(e.currentTarget).get("code") ?? "").replace(/\D/g, "");
     setBusy(true); setMessage("");
+    if (codeByEmail) {
+      try {
+        const r = await post("sign-in/email-otp", { email: email.trim().toLowerCase(), otp: token });
+        if (!r.ok) throw new Error(r.status === 429 ? "Demasiados intentos. Espera unos minutos" : "Código incorrecto o caducado");
+        go();
+      } catch (error) { fail(error); }
+      return;
+    }
+    if (!supabase) return;
     try {
       const { data, error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: "email" });
       if (error) throw new Error("Código incorrecto o caducado");
@@ -133,7 +154,7 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
           {mode === "code" && <form onSubmit={verifyCode}>
             <p className="term-hint">Código de 6 dígitos enviado a {email.trim().toLowerCase()}</p>
             <label className="term-label" htmlFor="term-code">CÓDIGO</label>
-            <div className="term-field"><span aria-hidden="true">&gt;</span><input id="term-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,8}" maxLength={8} required disabled={disabled} autoFocus /><i className="term-caret" aria-hidden="true" /></div>
+            <div className="term-field"><span aria-hidden="true">&gt;</span><input id="term-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,8}" maxLength={8} placeholder="000000" required disabled={disabled} autoFocus /><i className="term-caret" aria-hidden="true" /></div>
             <button className="term-go" disabled={disabled}>{busy ? "VERIFICANDO…" : "ENTRAR"} <kbd>↵</kbd></button>
             <button type="button" className="term-link" onClick={() => { setMode("email"); setMessage(""); }} disabled={disabled}>Cambiar correo o pedir otro código</button>
           </form>}
