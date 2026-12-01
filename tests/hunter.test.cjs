@@ -132,3 +132,13 @@ test('the agenda is built from the official calendar, with Madrid times and toda
   assert.equal(b.find(x => x.title.startsWith('Empleo')).date, '2027-01-08');
   assert.ok(b.every(x => x.date >= '2027-01-02'));
 });
+
+test('Fed meeting days are read from its calendar page (decision = last day)', () => {
+  const { parseFomc, buildAgenda } = require('../.foundation-test-build/modules/hunter/agenda.js');
+  const row = (m, d) => `<div class="row fomc-meeting"><div class="fomc-meeting__month col-xs-5"><strong>${m}</strong></div><div class="fomc-meeting__date col-xs-4">${d}</div></div>`;
+  const html = `<h4><a id="1">2027 FOMC Meetings</a></h4>${row('January', '26-27')}${row('Apr/May', '30-1*')}${row('December', '14-15*')}` +
+    `<h4><a id="2">2026 FOMC Meetings</a></h4>${row('December', '8-9*')}${row('March', '10 (notation vote)')}`;
+  assert.deepEqual(parseFomc(html), ['2026-12-09', '2027-01-27', '2027-05-01', '2027-12-15']);
+  const ctx = { clNow: 1, clUp: 0, cpiNow: 1, cpiEma: 1, cpiMax12: 1, pceNow: 1, pceEma: 1, gap: 0, michNow: 60, permitYoY: 0 };
+  assert.equal(buildAgenda({}, ctx, '2026-12-01').find(x => x.title === 'Decisión de la Fed').date, '2026-12-09'); // respaldo
+});

@@ -27,7 +27,7 @@ const cachedRaw = unstable_cache(async () => {
   const feed: Feed = fredFresh && prices >= YAHOO_SERIES.length * 0.8 && r.cliOk ? "live" : "partial";
   console.info(`[hunter] ${feed}: FRED ${r.fredOk}/${FRED_SERIES.length}, Yahoo ${r.yahooOk}, alternativas ${r.altOk}, OCDE ${r.cliOk ? "sí" : "no"} · ${r.via.join(", ")}`);
   return { raw: r.raw, feed, via: r.via, counts: { fred: `${r.fredOk}/${FRED_SERIES.length}`, yahoo: r.yahooOk, alternativas: r.altOk, ocde: r.cliOk } };
-}, ["hunter-raw-v5"], { revalidate: 15 * 60 });
+}, ["hunter-raw-v6"], { revalidate: 15 * 60 });
 
 export async function getHunterReading(budgetMs = 3000): Promise<{ reading: Reading & { feed: Feed }; pending: Promise<unknown> | null }> {
   const job = cachedRaw();

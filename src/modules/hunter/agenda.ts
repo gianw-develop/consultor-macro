@@ -7,7 +7,33 @@ import type { AgendaItem } from "./content";
 import { fmt } from "./math";
 
 /** Identificadores de publicación en FRED (fred/release/dates). */
-export const RELEASES: Record<string, number> = { claims: 180, nfp: 50, fomc: 101, cpi: 10, pce: 54, gdp: 53, mich: 91, permit: 27 };
+export const RELEASES: Record<string, number> = { claims: 180, nfp: 50, cpi: 10, pce: 54, gdp: 53, mich: 91, permit: 27 };
+
+/** Reuniones de la Fed (día de la decisión) por si no se puede leer su calendario. Fuente: federalreserve.gov. */
+export const FOMC_FALLBACK = ["2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17", "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09"];
+
+const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+/** Días de decisión de la Fed leídos de federalreserve.gov/monetarypolicy/fomccalendars.htm. */
+export function parseFomc(html: string): string[] {
+  const out: string[] = [];
+  const parts = html.split(/(\d{4}) FOMC Meetings/);
+  for (let i = 1; i + 1 < parts.length; i += 2) {
+    const year = Number(parts[i]), seg = parts[i + 1];
+    const months = [...seg.matchAll(/fomc-meeting__month[^>]*>\s*(?:<strong>)?\s*([A-Za-z/]+)/g)].map(m => m[1]);
+    const dates = [...seg.matchAll(/fomc-meeting__date[^>]*>\s*([^<]+)/g)].map(m => m[1]);
+    months.forEach((mText, k) => {
+      const dText = dates[k] ?? "";
+      if (/notation|unscheduled|cancel/i.test(dText)) return;
+      const d = /(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?/.exec(dText);
+      const names = mText.toLowerCase().split("/").map(x => MONTHS[x.slice(0, 3)]).filter(Boolean);
+      if (!d || !names.length) return;
+      const day = Number(d[2] ?? d[1]), month = names[names.length > 1 && d[2] && Number(d[2]) < Number(d[1]) ? names.length - 1 : 0];
+      if (day >= 1 && day <= 31) out.push(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+    });
+  }
+  return [...new Set(out)].sort();
+}
 export type Releases = Record<string, string[]>;
 
 export type AgendaCtx = {
@@ -58,7 +84,7 @@ function approxDates(today: string) {
 
 export function buildAgenda(releases: Releases | undefined, c: AgendaCtx, today: string, max = 8): AgendaItem[] {
   const rules = ruleDates(today);
-  const next = (k: string) => [...(releases?.[k] ?? []), ...(rules[k] ?? [])].filter(d => d >= today).sort()[0];
+  const next = (k: string) => [...(releases?.[k] ?? []), ...(rules[k] ?? []), ...(k === "fomc" ? FOMC_FALLBACK : [])].filter(d => d >= today).sort()[0];
   const inflHigh = c.cpiNow > c.cpiEma;
   const priced = c.gap > 0.25 ? "más subidas de tipos" : c.gap < -0.25 ? "bajadas de tipos" : "tipos sin cambios";
   const items: AgendaItem[] = [];
