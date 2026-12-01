@@ -122,8 +122,8 @@ test('the agenda is built from the official calendar, with Madrid times and toda
   assert.equal(madridWhen('2026-12-10', 8, 30), 'Jueves 10 dic · 14:30 (Madrid)');
   assert.equal(madridWhen('2026-03-12', 8, 30), 'Jueves 12 mar · 13:30 (Madrid)'); // EE. UU. ya en horario de verano, España no
   const ctx = { clNow: 225000, clUp: 2, cpiNow: 3.9, cpiEma: 3.5, cpiMax12: 4.25, pceNow: 3.1, pceEma: 2.9, gap: 0.4, michNow: 52, permitYoY: -7 };
-  const a = buildAgenda({ cpi: ['2026-12-10'], fomc: ['2026-12-09'], claims: ['2026-12-03'], pce: ['2026-12-23'] }, ctx, '2026-12-01');
-  assert.deepEqual(a.slice(0, 4).map(x => x.title), ['Subsidios por desempleo', 'Empleo de noviembre (BLS)', 'Decisión de la Fed', 'IPC de noviembre (BLS)']);
+  const a = buildAgenda({ cpi: ['2026-12-10'], fomc: ['2026-12-09'], claims: ['2026-12-03'], pce: ['2026-12-23'] }, ctx, '2026-12-01', 20);
+  assert.deepEqual(a.filter(x => !x.title.startsWith('PMI')).slice(0, 4).map(x => x.title), ['Subsidios por desempleo', 'Empleo de noviembre (BLS)', 'Decisión de la Fed', 'IPC de noviembre (BLS)']);
   assert.ok(a.find(x => x.title === 'IPC de noviembre (BLS)').ifs[0].includes('4,25 %'));
   assert.ok(a.find(x => x.title === 'Decisión de la Fed').ifs[0].includes('+40 pb'));
   // sin calendario: subsidios el próximo jueves y empleo el primer viernes
@@ -141,4 +141,13 @@ test('Fed meeting days are read from its calendar page (decision = last day)', (
   assert.deepEqual(parseFomc(html), ['2026-12-09', '2027-01-27', '2027-05-01', '2027-12-15']);
   const ctx = { clNow: 1, clUp: 0, cpiNow: 1, cpiEma: 1, cpiMax12: 1, pceNow: 1, pceEma: 1, gap: 0, michNow: 60, permitYoY: 0 };
   assert.equal(buildAgenda({}, ctx, '2026-12-01').find(x => x.title === 'Decisión de la Fed').date, '2026-12-09'); // respaldo
+});
+
+test('ISM PMIs land on the 1st and 3rd business days of the month at 16:00 Madrid', () => {
+  const { ismDates, buildAgenda } = require('../.foundation-test-build/modules/hunter/agenda.js');
+  assert.deepEqual(ismDates('2026-12-01'), { ism: ['2026-12-01', '2027-01-04'], ismsrv: ['2026-12-03', '2027-01-06'] });
+  const ctx = { clNow: 1, clUp: 0, cpiNow: 1, cpiEma: 1, cpiMax12: 1, pceNow: 1, pceEma: 1, gap: 0, michNow: 60, permitYoY: 0 };
+  const a = buildAgenda({}, ctx, '2026-12-02', 20);
+  assert.equal(a.find(x => x.title === 'PMI de servicios ISM de noviembre').when, 'Jueves 3 dic · 16:00 (Madrid)');
+  assert.equal(a.find(x => x.title.startsWith('PMI manufacturero')).date, '2027-01-04');
 });
