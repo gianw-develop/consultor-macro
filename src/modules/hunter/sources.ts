@@ -20,7 +20,11 @@ const cachedRaw = unstable_cache(async () => {
   const r = await fetchRaw(new Date(), BACKUP);
   const prices = r.yahooOk + r.altOk;
   if (r.fredOk + prices < 8) throw new Error(`fuentes insuficientes: FRED ${r.fredOk}/${FRED_SERIES.length}, precios ${prices}/${YAHOO_SERIES.length}`);
-  const feed: Feed = r.fredOk >= FRED_SERIES.length * 0.8 && prices >= YAHOO_SERIES.length * 0.8 && r.cliOk ? "live" : "partial";
+  // La copia de la Fed la renueva GitHub en cada publicación (L-V); se da por al día si tiene menos de 4 días (fin de semana incluido).
+  const backupHours = (Date.now() - Date.parse(BACKUP.fetchedAt)) / 36e5;
+  const fredFresh = r.fredOk >= FRED_SERIES.length * 0.8 || backupHours < 96;
+  if (!r.fredOk && fredFresh) r.via.unshift(`FRED (copia del ${new Date(BACKUP.fetchedAt).toLocaleString("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})`);
+  const feed: Feed = fredFresh && prices >= YAHOO_SERIES.length * 0.8 && r.cliOk ? "live" : "partial";
   console.info(`[hunter] ${feed}: FRED ${r.fredOk}/${FRED_SERIES.length}, Yahoo ${r.yahooOk}, alternativas ${r.altOk}, OCDE ${r.cliOk ? "sí" : "no"} · ${r.via.join(", ")}`);
   return { raw: r.raw, feed, via: r.via, counts: { fred: `${r.fredOk}/${FRED_SERIES.length}`, yahoo: r.yahooOk, alternativas: r.altOk, ocde: r.cliOk } };
 }, ["hunter-raw-v3"], { revalidate: 15 * 60 });

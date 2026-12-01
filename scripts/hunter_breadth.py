@@ -37,6 +37,9 @@ def main():
     px = pd.DataFrame(data).sort_index().ffill(limit=3)
     sp_cols = [s.replace(".", "-") for s in cons["Symbol"] if s.replace(".", "-") in px.columns]
     sp = px[sp_cols]
+    faltan = [s for s in DOW + ["^GSPC", "^DJI", "QQQ", "QQEW", "SPY", "RSP"] if s not in px.columns]
+    if len(sp_cols) < 480 or faltan:
+        sys.exit(f"Datos incompletos ({len(sp_cols)} del S&P; faltan {faltan[:5]}): no se guarda.")
     spx = px["^GSPC"].dropna()
     peak = spx.tail(252).idxmax()
     last = px.index[-1]
