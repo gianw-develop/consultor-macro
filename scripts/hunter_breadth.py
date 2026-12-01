@@ -17,14 +17,14 @@ DOW = ["AAPL", "AMGN", "AMZN", "AXP", "BA", "CAT", "CRM", "CSCO", "CVX", "DIS", 
 
 
 def yahoo(sym, rng="2y"):
-    for k in range(3):
+    for k in range(5):
         try:
             u = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range={rng}&interval=1d"
             r = json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=30))["chart"]["result"][0]
             s = pd.Series(r["indicators"]["quote"][0]["close"], index=pd.to_datetime(r["timestamp"], unit="s").normalize())
             return sym, s[~s.index.duplicated()].astype(float)
         except Exception:
-            time.sleep(1 + k)
+            time.sleep(2 * (k + 1))  # Yahoo limita a veces las peticiones (429)
     return sym, None
 
 
@@ -32,7 +32,7 @@ def main():
     cons = pd.read_csv(io.StringIO(urllib.request.urlopen(urllib.request.Request(
         "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv", headers=H), timeout=30).read().decode()))
     syms = sorted(set([s.replace(".", "-") for s in cons["Symbol"]] + DOW + ["^GSPC", "^DJI", "QQQ", "QQEW", "SPY", "RSP"]))
-    with cf.ThreadPoolExecutor(8) as ex:
+    with cf.ThreadPoolExecutor(6) as ex:
         data = {s: v for s, v in ex.map(yahoo, syms) if v is not None}
     px = pd.DataFrame(data).sort_index().ffill(limit=3)
     sp_cols = [s.replace(".", "-") for s in cons["Symbol"] if s.replace(".", "-") in px.columns]
