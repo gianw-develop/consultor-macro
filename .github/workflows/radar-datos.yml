@@ -4,7 +4,10 @@
 name: Datos diarios del Radar
 on:
   schedule:
-    - cron: "15 22 * * 1-5"   # 17:15 Nueva York (23:15 España), tras el cierre
+    # Antes del resumen de las 23:00 (Madrid). Dos pasadas para cubrir el horario de verano y de invierno;
+    # si el mercado aún no ha cerrado, el script descarta la sesión en curso.
+    - cron: "25 20 * * 1-5"   # 16:25 Nueva York en verano (22:25 Madrid)
+    - cron: "25 21 * * 1-5"   # 16:25 Nueva York en invierno (22:25 Madrid)
   workflow_dispatch:
 permissions:
   contents: write
