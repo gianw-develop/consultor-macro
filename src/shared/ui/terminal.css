@@ -65,3 +65,9 @@
 .settings-link{font:500 13px var(--font-mono);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:8px 11px;min-height:38px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .settings-link:hover,.settings-link[aria-current=page]{color:var(--amber);border-color:#ffad3366}
 @media(max-width:600px){.settings-link span{display:none}.settings-link{font-size:18px;padding:6px 10px}}
+/* iPhone a pantalla completa: nada debajo de la barra de la hora ni de la isla */
+.terminal-theme .app-header{padding-left:calc(env(safe-area-inset-left,0px) + 20px);padding-right:calc(env(safe-area-inset-right,0px) + 20px);padding-top:env(safe-area-inset-top,0px);min-height:calc(54px + env(safe-area-inset-top,0px));height:auto}
+@media(max-width:1100px){.terminal-theme .app-header{padding-top:calc(env(safe-area-inset-top,0px) + 10px);padding-left:calc(env(safe-area-inset-left,0px) + 16px);padding-right:calc(env(safe-area-inset-right,0px) + 16px);min-height:0}}
+@media(max-width:600px){.terminal-theme .app-header{padding-top:calc(env(safe-area-inset-top,0px) + 8px);padding-left:calc(env(safe-area-inset-left,0px) + 12px);padding-right:calc(env(safe-area-inset-right,0px) + 12px)}}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#07090b;z-index:60;pointer-events:none}
+.main-content{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}

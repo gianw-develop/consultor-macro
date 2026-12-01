@@ -3,16 +3,34 @@ import type { Point } from "./math";
 import type { Raw } from "./compute";
 
 export const FRED_SERIES = ["PCEPI", "PCEPILFE", "CPIAUCNS", "CPIAUCSL", "CORESTICKM159SFRBATL", "DGS2", "DGS10", "DFEDTARU", "T10Y2Y", "BAMLH0A0HYM2", "IC4WSA", "PERMIT", "UMCSENT", "NEWORDER", "A191RL1Q225SBEA", "GDPNOW", "PAYEMS", "UNRATE", "RSAFS"];
+/** Si Yahoo no responde, estos índices salen de FRED (cierre oficial, con un día de retraso). */
+export const FRED_FALLBACK: Record<string, string> = { "^GSPC": "SP500", "^NDX": "NASDAQ100", "^DJI": "DJIA", "^VIX": "VIXCLS", "CL=F": "DCOILWTICO" };
 export const YAHOO_SERIES = ["XLY", "XLP", "XLI", "XLF", "XLK", "XLC", "XLB", "XLE", "XLRE", "XLV", "XLU", "^GSPC", "^NDX", "^DJI", "^SOX", "^VIX", "IWM", "SPY", "HG=F", "GC=F", "DX-Y.NYB", "CL=F", "QQQ", "DIA", "GLD"];
 
 // Accept-Language explícito: el servidor de la OCDE responde 500 al "*" que manda fetch por defecto.
 const HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; consultormacro/1.0)", Accept: "text/csv,application/json,*/*", "Accept-Language": "en" };
 
+/** Ejecuta tareas con un máximo de `n` a la vez. */
+function limiter(n: number) {
+  let active = 0; const queue: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (active >= n) await new Promise<void>(r => queue.push(r));
+    active++;
+    try { return await task(); } finally { active--; queue.shift()?.(); }
+  };
+}
+
+/** Hasta 3 intentos ante errores pasajeros (429, 5xx, red), con espera creciente. */
 async function get(url: string, timeoutMs = 12_000): Promise<string | null> {
-  try {
-    const r = await fetch(url, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
-    return r.ok ? await r.text() : null;
-  } catch { return null; }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise(r => setTimeout(r, 600 * attempt + Math.random() * 400));
+    try {
+      const r = await fetch(url, { headers: HEADERS, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+      if (r.ok) return await r.text();
+      if (r.status !== 429 && r.status < 500) return null;
+    } catch { /* reintento */ }
+  }
+  return null;
 }
 
 export function parseFred(csv: string): Point[] {
@@ -46,16 +64,22 @@ export function parseCli(csv: string): Raw["cli"] {
   return out;
 }
 
-export async function fetchRaw(now = new Date()): Promise<{ raw: Raw; ok: number; total: number }> {
+export type FetchResult = { raw: Raw; ok: number; total: number; fredOk: number; yahooOk: number; cliOk: boolean };
+
+export async function fetchRaw(now = new Date()): Promise<FetchResult> {
   const start = `${now.getUTCFullYear() - 3}-01-01`;
-  const fredJobs = FRED_SERIES.map(async id => [id, parseFred(await get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${start}`) ?? "")] as const);
-  const yahooJobs = YAHOO_SERIES.map(async s => [s, parseYahoo(await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=2y&interval=1d`) ?? "")] as const);
+  const fredSlot = limiter(6), yahooSlot = limiter(8);
+  const fredJobs = FRED_SERIES.map(async id => [id, parseFred(await fredSlot(() => get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${start}`)) ?? "")] as const);
+  const yahooJobs = YAHOO_SERIES.map(async s => [s, parseYahoo(await yahooSlot(() => get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=2y&interval=1d`)) ?? "")] as const);
   const cliJob = get(`https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI/G7+USA+G20.M.LI...AA...H?startPeriod=${now.getUTCFullYear() - 3}-01&dimensionAtObservation=AllDimensions&format=csvfilewithlabels`, 20_000);
-  const [fred, yahoo, cliCsv] = await Promise.all([Promise.all(fredJobs), Promise.all(yahooJobs), cliJob]);
+  const backupJobs = Object.entries(FRED_FALLBACK).map(async ([y, id]) => [y, parseFred(await fredSlot(() => get(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${id}&cosd=${start}`)) ?? "")] as const);
+  const [fred, yahoo, cliCsv, alt] = await Promise.all([Promise.all(fredJobs), Promise.all(yahooJobs), cliJob, Promise.all(backupJobs)]);
   const cli = cliCsv ? parseCli(cliCsv) : { G7: [], G20: [], USA: [] };
-  const raw: Raw = { fetchedAt: now.toISOString(), fred: Object.fromEntries(fred), yahoo: Object.fromEntries(yahoo), cli };
-  const ok = fred.filter(([, p]) => p.length > 0).length + yahoo.filter(([, p]) => p.length > 0).length + (cli.G7.length ? 1 : 0);
-  return { raw, ok, total: FRED_SERIES.length + YAHOO_SERIES.length + 1 };
+  const yahooMap: Record<string, Point[]> = Object.fromEntries(yahoo);
+  const fredOk = fred.filter(([, p]) => p.length > 0).length, yahooOk = yahoo.filter(([, p]) => p.length > 0).length;
+  for (const [y, p] of alt) if (!yahooMap[y]?.length && p.length) yahooMap[y] = p;
+  const raw: Raw = { fetchedAt: now.toISOString(), fred: Object.fromEntries(fred), yahoo: yahooMap, cli };
+  return { raw, ok: fredOk + yahooOk + (cli.G7.length ? 1 : 0), total: FRED_SERIES.length + YAHOO_SERIES.length + 1, fredOk, yahooOk, cliOk: cli.G7.length > 0 };
 }
 
 /** Completa con la copia de respaldo cualquier serie que no haya llegado. */

@@ -25,6 +25,8 @@ export type Card = { id: string; title: string; now: string; prev: string; tone:
 export type Family = { id: string; name: string; tone: FamilyTone; note: string; section: string };
 export type Reading = {
   asOf: string; fetchedAt: string; live: boolean;
+  /** live: todo fresco · partial: datos oficiales frescos, algunos precios de respaldo · backup: copia guardada. */
+  feed?: "live" | "partial" | "backup";
   regime: { name: string; toward: string | null; body: FamilyTone; x: number; y: number; trail: { d: string; x: number; y: number }[] };
   families: Family[];
   verdict: { label: string; tone: CardTone; sub: string | null; red: number; mixed: number; green: number; neutral: number };

@@ -51,7 +51,7 @@ export function RadarView({ r }: { r: Reading }) {
         <div>
           <div className="eyebrow">Radar Cazador · Estados Unidos</div>
           <h1>Salud de la economía</h1>
-          <p className="muted">Mercado al cierre del {longDate(r.asOf)} · actualizado {madrid(r.fetchedAt)} (Madrid) · <span className={`h-status${r.live ? "" : " off"}`}>{r.live ? "● EN VIVO" : "● COPIA DE RESPALDO"}</span></p>
+          <p className="muted">Mercado al cierre del {longDate(r.asOf)} · actualizado {madrid(r.fetchedAt)} (Madrid) · <span className={`h-status${r.feed === "backup" || (!r.feed && !r.live) ? " off" : r.feed === "partial" ? " part" : ""}`}>{r.feed === "partial" ? "● EN VIVO · ALGUNAS SERIES SIN ACTUALIZAR" : r.feed === "backup" || !r.live ? "● COPIA DE RESPALDO" : "● EN VIVO"}</span></p>
         </div>
         <div className="h-vrow">
           <div className="h-answer">
