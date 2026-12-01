@@ -1,11 +1,10 @@
-# Datos del Radar Cazador. La web (Vercel) no puede descargar los datos de la Fed (FRED bloquea su servidor),
-# así que este proceso los descarga, actualiza las copias del repositorio y Vercel republica la web sola.
+# Datos del Radar Cazador al cierre del mercado (L-V). Recalcula la amplitud del S&P 500 y del Dow ("la cuerda")
+# y renueva la copia de respaldo; si hay cambios los guarda en main y Vercel republica la web sola.
+# Los precios y la Fed llegan en vivo a la web cada 15 minutos; esto cubre lo que no puede calcularse allí.
 name: Datos diarios del Radar
 on:
   schedule:
-    - cron: "45 13 * * 1-5"   # 8:45 Nueva York: tras IPC, PCE, empleo y subsidios (8:30)
-    - cron: "20 16 * * 1-5"   # 11:20 Nueva York: confianza Michigan y otros datos de las 10:00
-    - cron: "15 22 * * 1-5"   # 17:15 Nueva York: cierre del mercado, bonos y amplitud del S&P 500
+    - cron: "15 22 * * 1-5"   # 17:15 Nueva York (23:15 España), tras el cierre
   workflow_dispatch:
 permissions:
   contents: write
@@ -25,14 +24,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Series de la Fed, OCDE y mercado
+      - name: Copia de respaldo (Fed, OCDE y mercado)
+        continue-on-error: true
         run: npm run hunter:snapshot
       - uses: actions/setup-python@v5
-        if: github.event.schedule == '15 22 * * 1-5' || github.event_name == 'workflow_dispatch'
         with:
           python-version: "3.12"
       - name: Amplitud del S&P 500 y del Dow (al cierre)
-        if: github.event.schedule == '15 22 * * 1-5' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         run: pip install --quiet pandas && python3 scripts/hunter_breadth.py
       - name: Guardar y publicar
