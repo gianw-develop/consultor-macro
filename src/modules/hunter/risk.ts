@@ -43,3 +43,10 @@ export function convertLines(text: string, factors: Record<string, { factor: num
     return { raw, symbol, price, label: m[3] ?? "", value: f ? Math.round(price * f.factor * 100) / 100 : null, destination: f?.destination ?? "" };
   });
 }
+
+/**
+ * Onzas de oro por acción del GLD. Ficha oficial del 17-sep-2026: valor liquidativo 400,52 $ con el oro (LBMA PM)
+ * a 4.368,10 $ → 0,091693 oz. Baja con la comisión del fondo (0,40 % al año).
+ */
+const GLD_OZ = { date: "2026-09-17", oz: 400.52 / 4368.10, fee: 0.004 };
+export const gldOunces = (date: string) => GLD_OZ.oz * Math.pow(1 - GLD_OZ.fee, (Date.parse(date) - Date.parse(GLD_OZ.date)) / (365.25 * 864e5));

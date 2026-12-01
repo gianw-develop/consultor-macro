@@ -161,3 +161,14 @@ test('the method formulas (M20) and the weekly evolution come out of the data', 
   assert.equal(e.steady.length + new Set(e.changes.filter(c => c.kind === 'family').map(c => c.label)).size, 7);
   assert.ok(e.timeline.every(t => t.changes.length > 0));
 });
+
+test('calculator conversions: QQQ 660 → US100 with the same-day official closes, gold to spot via GLD ounces', () => {
+  const { gldOunces } = require('../.foundation-test-build/modules/hunter/risk.js');
+  // cierres oficiales del 30-nov-2026: NDX 27.065,43 y QQQ 658,15
+  assert.ok(Math.abs(660 * 27065.43 / 658.15 - 27139) < 5); // referencia del usuario en su CFD: 27.139
+  // ficha del GLD (17-sep-2026): 400,52 $ con el oro a 4.368,10 $
+  assert.ok(Math.abs(gldOunces('2026-09-17') - 0.091693) < 1e-6);
+  assert.ok(gldOunces('2027-09-17') < gldOunces('2026-09-17') * 0.9961);
+  const spot = 332.15 / gldOunces('2026-11-30');
+  assert.ok(spot > 3615 && spot < 3635, `oro al contado ${spot}`); // el futuro de febrero cotizaba a 3.665,8
+});

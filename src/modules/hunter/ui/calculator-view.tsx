@@ -9,9 +9,9 @@ import "./hunter.css";
 export type Refs = Record<"SPX" | "QQQ" | "DIA" | "GLD", { date: string; etf: number; index: number; factor: number } | null>;
 const CONV = [
   { symbol: "SPX", destination: "US500.cash", unit: "puntos", note: "1 punto del índice = 1 punto del CFD" },
-  { symbol: "QQQ", destination: "US100.cash", unit: "puntos", note: "Nasdaq 100 ÷ QQQ al cierre" },
-  { symbol: "DIA", destination: "US30.cash", unit: "puntos", note: "Dow ÷ DIA al cierre" },
-  { symbol: "GLD", destination: "XAUUSD", unit: "USD/onza", note: "Oro (futuro) ÷ GLD al cierre" },
+  { symbol: "QQQ", destination: "US100.cash", unit: "puntos", note: "Nasdaq 100 ÷ QQQ, cierres oficiales del mismo día" },
+  { symbol: "DIA", destination: "US30.cash", unit: "puntos", note: "Dow ÷ DIA, cierres oficiales del mismo día" },
+  { symbol: "GLD", destination: "XAUUSD", unit: "USD/onza", note: "Oro al contado: GLD ÷ onzas de oro por acción (ficha oficial del fondo)" },
 ] as const;
 const INSTRUMENTS: Record<string, { label: string; vpp: number }> = {
   "US500.cash": { label: "US500.cash (S&P 500)", vpp: 1 }, "US100.cash": { label: "US100.cash (Nasdaq 100)", vpp: 1 },

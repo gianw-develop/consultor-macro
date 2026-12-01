@@ -10,6 +10,7 @@ import breadthSnapshot from "./breadth.json";
 import { computeReading, type Breadth, type Raw, type Reading } from "./compute";
 import { FRED_SERIES, YAHOO_SERIES, fetchRaw, mergeRaw } from "./fetch-raw";
 import { evolution } from "./evolution";
+import { gldOunces } from "./risk";
 
 const BACKUP = baseline as unknown as Raw;
 const BREADTH = breadthSnapshot as unknown as Breadth;
@@ -54,16 +55,31 @@ export async function getFeedStatus() {
   } catch (e) { return { feed: "backup", error: e instanceof Error ? e.message : String(e) }; }
 }
 
-/** Precios de cierre para la calculadora (ETF e índice del mismo día). */
+/** Último día con la sesión de Nueva York cerrada (con el mercado abierto, el dato de hoy es provisional). */
+function lastClosedSession(now = new Date()) {
+  const ny = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
+  const today = `${ny.getFullYear()}-${String(ny.getMonth() + 1).padStart(2, "0")}-${String(ny.getDate()).padStart(2, "0")}`;
+  // Se usan los días con fecha < al valor devuelto: tras el cierre entra hoy ("AAAA-MM-DDT" > "AAAA-MM-DD"); antes, no.
+  return ny.getHours() * 60 + ny.getMinutes() >= 16 * 60 + 15 ? `${today}T` : today;
+}
+
+/**
+ * Factores de conversión para la calculadora, con cierres oficiales del mismo día (nunca a media sesión:
+ * el índice y el ETF no se cotizan en el mismo instante y el factor saldría desajustado).
+ * QQQ → US100 y DIA → US30: índice ÷ ETF. GLD → XAUUSD: oro al contado = GLD ÷ onzas por acción.
+ */
 export async function getCalculatorRefs(budgetMs = 3000) {
   const job = cachedRaw();
   const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), budgetMs));
   let raw: Raw = BACKUP;
   try { raw = mergeRaw((await Promise.race([job, timeout]))?.raw ?? BACKUP, BACKUP); } catch { /* respaldo */ }
+  const closed = lastClosedSession();
   const pair = (etf: string, index: string) => {
-    const e = raw.yahoo[etf] ?? [], i = new Map((raw.yahoo[index] ?? []).map(p => [p.period, p.value]));
+    const e = (raw.yahoo[etf] ?? []).filter(p => p.period < closed), i = new Map((raw.yahoo[index] ?? []).map(p => [p.period, p.value]));
     for (let k = e.length - 1; k >= 0; k--) { const v = i.get(e[k].period); if (v) return { date: e[k].period, etf: e[k].value, index: v, factor: v / e[k].value }; }
     return null;
   };
-  return { QQQ: pair("QQQ", "^NDX"), DIA: pair("DIA", "^DJI"), GLD: pair("GLD", "GC=F"), SPY: pair("SPY", "^GSPC") };
+  const gld = (raw.yahoo.GLD ?? []).filter(p => p.period < closed).at(-1);
+  const gold = gld ? { date: gld.period, etf: gld.value, index: gld.value / gldOunces(gld.period), factor: 1 / gldOunces(gld.period) } : null;
+  return { QQQ: pair("QQQ", "^NDX"), DIA: pair("DIA", "^DJI"), GLD: gold, SPY: pair("SPY", "^GSPC") };
 }
