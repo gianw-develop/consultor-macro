@@ -1,6 +1,7 @@
 /** Descarga de las series del Radar Cazador: FRED, OCDE y Yahoo, sin claves. Sin dependencias de Next. */
 import type { Point } from "./math";
 import type { Raw } from "./compute";
+import { RELEASES, type Releases } from "./agenda";
 
 export const FRED_SERIES = ["PCEPI", "PCEPILFE", "CPIAUCNS", "CPIAUCSL", "CORESTICKM159SFRBATL", "DGS2", "DGS10", "DFEDTARU", "T10Y2Y", "BAMLH0A0HYM2", "IC4WSA", "PERMIT", "UMCSENT", "NEWORDER", "A191RL1Q225SBEA", "GDPNOW", "PAYEMS", "UNRATE", "RSAFS"];
 /** Si Yahoo no responde, estos índices salen de FRED (cierre oficial, con un día de retraso). */
@@ -154,14 +155,21 @@ export async function fetchRaw(now = new Date(), backup?: Raw, fredKey = process
     return { map, yahooOk, altOk };
   };
 
+  // Calendario oficial de publicaciones (solo con la clave de la API de FRED).
+  const releasesJob = fredKey ? Promise.all(Object.entries(RELEASES).map(async ([k, id]) => {
+    const txt = await fredSlot(() => get(`https://api.stlouisfed.org/fred/release/dates?release_id=${id}&api_key=${encodeURIComponent(fredKey)}&file_type=json&realtime_start=${today}&include_release_dates_with_no_data=true&sort_order=asc&limit=8`, 8_000, 2));
+    let dates: string[] = [];
+    try { const j = JSON.parse(txt ?? "null"); dates = (Array.isArray(j?.release_dates) ? j.release_dates : []).map((r: { date?: string }) => r?.date ?? "").filter((d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today); } catch { /* sin calendario */ }
+    return [k, dates] as const;
+  })).then(r => Object.fromEntries(r.filter(([, d]) => d.length)) as Releases) : Promise.resolve({} as Releases);
   const cliJob = get(`https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI/G7+USA+G20.M.LI...AA...H?startPeriod=${now.getUTCFullYear() - 3}-01&dimensionAtObservation=AllDimensions&format=csvfilewithlabels`, 20_000);
-  const [{ fred, alt }, { map, yahooOk, altOk }, cliCsv] = await Promise.all([fredBlock(), priceBlock(), cliJob]);
+  const [{ fred, alt }, { map, yahooOk, altOk }, cliCsv, releases] = await Promise.all([fredBlock(), priceBlock(), cliJob, releasesJob]);
   const cli = cliCsv ? parseCli(cliCsv) : { G7: [], G20: [], USA: [] };
   if (cli.G7.length) via.push("OCDE");
   const fredOk = fred.filter(([, p]) => p.length > 0).length;
   for (const [y, p] of alt) if (!map[y]?.length && p.length) map[y] = p;
   if (backup) for (const [idx, etf] of Object.entries(PROXY)) if (!map[idx]?.length && map[etf]?.length) { const p = extendWithEtf(backup.yahoo[idx] ?? [], map[etf]); if (p.length) map[idx] = p; }
-  const raw: Raw = { fetchedAt: now.toISOString(), fred: Object.fromEntries(fred), yahoo: map, cli };
+  const raw: Raw = { fetchedAt: now.toISOString(), fred: Object.fromEntries(fred), yahoo: map, cli, releases };
   return { raw, ok: fredOk + yahooOk + altOk + (cli.G7.length ? 1 : 0), total: FRED_SERIES.length + YAHOO_SERIES.length + 1, fredOk, yahooOk, cliOk: cli.G7.length > 0, altOk, via };
 }
 
@@ -174,5 +182,6 @@ export function mergeRaw(fresh: Raw, backup: Raw): Raw {
     fred: Object.fromEntries(keys(fresh.fred, backup.fred).map(k => [k, pick(fresh.fred[k], backup.fred[k])])),
     yahoo: Object.fromEntries(keys(fresh.yahoo, backup.yahoo).map(k => [k, pick(fresh.yahoo[k], backup.yahoo[k])])),
     cli: { G7: pick(fresh.cli.G7, backup.cli.G7), G20: pick(fresh.cli.G20, backup.cli.G20), USA: pick(fresh.cli.USA, backup.cli.USA) },
+    releases: { ...(backup.releases ?? {}), ...(fresh.releases ?? {}) },
   };
 }

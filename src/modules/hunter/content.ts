@@ -1,4 +1,4 @@
-/** Textos fijos del Radar Cazador: explicación ⓘ de cada indicador, frecuencias y agenda. */
+/** Textos fijos del Radar Cazador: explicación ⓘ de cada indicador. */
 export type Info = [string, string][];
 
 export const INFO: Record<string, Info> = {
@@ -35,14 +35,6 @@ export const INFO: Record<string, Info> = {
   regime: [["Qué es", "El cuadrante de régimen macro: cruza la dirección del crecimiento con la dirección de la inflación. La economía suele recorrer los cuatro regímenes en orden, en meses o años."], ["Cómo se mide", "Eje horizontal: cambio del CLI del G7 en 3 meses (a la derecha, crece). Eje vertical: el PCE frente a su media de 10 meses (arriba, la inflación acelera)."], ["Los cuatro regímenes", "Boom desinflacionario (abajo a la derecha): la fase de mayor exposición. Boom inflacionario (arriba a la derecha): comprado con cuidado. Estanflación (arriba a la izquierda): tomar beneficios y reducir largos. Recesión deflacionaria (abajo a la izquierda): liquidez y esperar el suelo."]],
 };
 
-/** Agenda: fechas oficiales (BLS, BEA, Fed) y las aún por confirmar marcadas como tales. */
+/** Evento de la agenda (se construye en agenda.ts con el calendario oficial). */
 export type AgendaItem = { date: string; when: string; title: string; ifs: string[] };
-export const AGENDA: AgendaItem[] = [
-  { date: "2026-12-03", when: "Jueves 3 dic · y cada jueves", title: "Subsidios por desempleo", ifs: ["Si la media de 4 semanas sube 3 semanas seguidas → primer aviso de daño en el empleo; crecimiento pasa a rojo.", "Si sigue cerca de su mínimo → el empleo aguanta; sin cambios."] },
-  { date: "2026-12-04", when: "Viernes 4 dic · 14:30 (Madrid)", title: "Empleo de noviembre (BLS)", ifs: ["Fuerte (más de 150.000) con inflación alta → más subidas descontadas, el 2 años sube y el Nasdaq sufre.", "Débil (menos de 50.000) con inflación alta → el régimen se acerca a Estanflación: reducir largos."] },
-  { date: "2026-12-09", when: "Miércoles 9 dic", title: "Decisión de la Fed", ifs: ["+25 pb: ya descontado; importa el mensaje sobre 2027.", "+50 pb: sorpresa dura → presión sobre los índices, sobre todo el Nasdaq.", "Pausa: sorpresa → rebote, aunque con la inflación acelerando no cambiaría el fondo."] },
-  { date: "2026-12-10", when: "Jueves 10 dic · 14:30 (Madrid)", title: "IPC de noviembre (BLS)", ifs: ["Por encima del máximo de mayo (4,25 %) y sobre su media → alarma para cortos de varios meses, si otras familias acompañan.", "Por debajo de su media de 10 meses → primer paso de la fórmula de compra."] },
-  { date: "2026-12-11", when: "Segunda semana de dic · fecha por confirmar", title: "CLI de la OCDE (G7 y G20)", ifs: ["G7 girando a la baja → la señal de más peso; con el G20 cayendo, el crecimiento pasaría a rojo.", "G7 sigue subiendo → la economía todavía sostiene la tesis alcista de fondo."] },
-  { date: "2026-12-23", when: "Miércoles 23 dic · fecha de calendario externo", title: "PCE de noviembre y PIB (3.ª estimación)", ifs: ["Confirmará si la inflación favorita de la Fed sigue acelerando."] },
-  { date: "2027-01-29", when: "Finales de enero", title: "Guías de inversión de las grandes de la IA", ifs: ["Si recortan → se activa la cadena del ciclo de capital: inversión, empleo, recesión."] },
-];
+

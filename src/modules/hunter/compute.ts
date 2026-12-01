@@ -2,7 +2,8 @@
  * Radar Cazador: convierte las series oficiales y de mercado en la lectura completa
  * (7 familias, régimen, veredicto, tarjetas). Puro y determinista: mismas series → misma lectura.
  */
-import { INFO, AGENDA, type Info, type AgendaItem } from "./content";
+import { INFO, type Info, type AgendaItem } from "./content";
+import { buildAgenda, type Releases } from "./agenda";
 import { at, change, delta, ema, fmt, last, monthEnd, ratio, roc, tail, toMonthly, weekly, yoyMonthly, type Point } from "./math";
 
 export type Raw = {
@@ -10,6 +11,8 @@ export type Raw = {
   fred: Record<string, Point[]>;
   yahoo: Record<string, Point[]>;
   cli: { G7: Point[]; G20: Point[]; USA: Point[] };
+  /** Próximas fechas de publicación (calendario de FRED), por clave de RELEASES. */
+  releases?: Releases;
 };
 export type Breadth = {
   asOf: string; peak: string;
@@ -53,13 +56,12 @@ const CYCLICAL = ["XLK", "XLY", "XLF", "XLC", "XLI", "XLB"], DEFENSIVE = ["XLP",
 const month = (p?: string) => p ? new Date(p.slice(0, 7) + "-15T00:00:00Z").toLocaleDateString("es-ES", { month: "short", year: "numeric", timeZone: "UTC" }).replace(".", "") : "";
 const day = (p?: string) => p ? new Date(p + "T12:00:00Z").toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "") : "";
 const values = (p: Point[]) => p.map(x => Math.round(x.value * 10000) / 10000);
-const nextAgenda = (id: string, today: string) => AGENDA.find(a => a.date >= today && a.title.toLowerCase().includes(id))?.when.split(" · ")[0];
 
 export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Reading {
   const F = (k: string) => raw.fred[k] ?? [], Y = (k: string) => raw.yahoo[k] ?? [];
   const spxD = Y("^GSPC"), asOf = last(spxD)?.period ?? raw.fetchedAt.slice(0, 10);
   const today = raw.fetchedAt.slice(0, 10);
-  const nx = (word: string, fallback: string) => { const w = nextAgenda(word, today); return w ? `próximo dato: ${w.toLowerCase()}` : fallback; };
+  const nx = (word: string, fallback: string) => { const w = agenda.find(a => a.title.toLowerCase().includes(word))?.when.split(" · ")[0]; return w ? `próximo dato: ${w.toLowerCase()}` : fallback; };
 
   // ── Inflación ───────────────────────────────────────────────
   const pceY = yoyMonthly(F("PCEPI")), pceE = ema(pceY, 10), pceCY = yoyMonthly(F("PCEPILFE"));
@@ -160,6 +162,8 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     : verdict.label === "Sesgo alcista" ? "Sesgo alcista, todavía sin confirmar: falta que el crecimiento y la amplitud lo acompañen."
     : verdict.label.includes("confirmada") ? `${verdict.label}: las familias de más peso ya acompañan.` : "Sin tendencia clara: las familias se contradicen; mejor esperar.";
 
+  const agenda = buildAgenda(raw.releases, { clNow, clUp, cpiNow, cpiEma, cpiMax12, pceNow, pceEma, gap, michNow, permitYoY }, today);
+
   // ── Tarjetas ────────────────────────────────────────────────
   const sp = (p: Point[], c: string): Spark => ({ v: values(p), c });
   const fedSpark = weekly(fed).slice(-26), y2Spark = weekly(y2).slice(-26);
@@ -249,6 +253,6 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     regime: { name, toward, body, x: cur.x, y: cur.y, trail },
     families, verdict: { ...verdict, red, mixed, green, neutral }, sentences: [s1, s2, s3],
     fed: { label: answers.p2.pill, text: fedLine }, cards, coincident, sectors, breadth,
-    agenda: AGENDA.filter(a => a.date >= today).slice(0, 7), answers, takes,
+    agenda, answers, takes,
   };
 }

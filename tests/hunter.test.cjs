@@ -116,3 +116,19 @@ test('from a server where FRED hangs and Yahoo answers 429, prices still arrive 
     assert.ok(r.cliOk);
   } finally { global.fetch = real; clearInterval(keepAlive); }
 });
+
+test('the agenda is built from the official calendar, with Madrid times and today\'s values', () => {
+  const { buildAgenda, madridWhen } = require('../.foundation-test-build/modules/hunter/agenda.js');
+  assert.equal(madridWhen('2026-12-10', 8, 30), 'Jueves 10 dic · 14:30 (Madrid)');
+  assert.equal(madridWhen('2026-03-12', 8, 30), 'Jueves 12 mar · 13:30 (Madrid)'); // EE. UU. ya en horario de verano, España no
+  const ctx = { clNow: 225000, clUp: 2, cpiNow: 3.9, cpiEma: 3.5, cpiMax12: 4.25, pceNow: 3.1, pceEma: 2.9, gap: 0.4, michNow: 52, permitYoY: -7 };
+  const a = buildAgenda({ cpi: ['2026-12-10'], fomc: ['2026-12-09'], claims: ['2026-12-03'], pce: ['2026-12-23'] }, ctx, '2026-12-01');
+  assert.deepEqual(a.slice(0, 4).map(x => x.title), ['Subsidios por desempleo', 'Empleo de noviembre (BLS)', 'Decisión de la Fed', 'IPC de noviembre (BLS)']);
+  assert.ok(a.find(x => x.title === 'IPC de noviembre (BLS)').ifs[0].includes('4,25 %'));
+  assert.ok(a.find(x => x.title === 'Decisión de la Fed').ifs[0].includes('+40 pb'));
+  // sin calendario: subsidios el próximo jueves y empleo el primer viernes
+  const b = buildAgenda(undefined, ctx, '2027-01-02');
+  assert.equal(b.find(x => x.title.startsWith('Subsidios')).date, '2027-01-07');
+  assert.equal(b.find(x => x.title.startsWith('Empleo')).date, '2027-01-08');
+  assert.ok(b.every(x => x.date >= '2027-01-02'));
+});
