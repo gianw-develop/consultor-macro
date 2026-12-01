@@ -6,7 +6,7 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (localPreview() && ["127.0.0.1","localhost","[::1]"].includes(request.nextUrl.hostname)) return NextResponse.next();
   // Only UI code, fonts and access routes are public. Private documents are server assets.
-  if (path.startsWith("/_next/static/") || path.startsWith("/fonts/") || path.startsWith("/brand/") || path === "/icon.svg" || path === "/acceso" || path === "/auth/callback" || path === "/api/auth/entry" || path === "/api/auth/session" || path === "/api/auth/logout" || path === "/api/hunter/status" || path === "/manifest.webmanifest" || path.startsWith("/apple-icon") || path.startsWith("/app-icons/")) return NextResponse.next();
+  if (path.startsWith("/_next/static/") || path.startsWith("/fonts/") || path.startsWith("/brand/") || path === "/icon.svg" || path === "/acceso" || path === "/auth/callback" || path === "/api/auth/entry" || path === "/api/auth/session" || path === "/api/auth/logout" || path === "/api/hunter/status" || path === "/api/hunter/status-us" || path === "/manifest.webmanifest" || path.startsWith("/apple-icon") || path.startsWith("/app-icons/")) return NextResponse.next();
   const auth=requestAuth(request);
   if (!auth) return new NextResponse("AWNexus: acceso pendiente de configuración.",{status:503,headers:{"Cache-Control":"no-store"}});
   try {
