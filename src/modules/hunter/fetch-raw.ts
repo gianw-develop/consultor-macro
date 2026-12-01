@@ -120,7 +120,7 @@ export function extendWithEtf(index: Point[], etf: Point[]): Point[] {
 
 export type FetchResult = { raw: Raw; ok: number; total: number; fredOk: number; yahooOk: number; cliOk: boolean; altOk: number; via: string[] };
 
-export async function fetchRaw(now = new Date(), backup?: Raw, fredKey = process.env.FRED_API_KEY): Promise<FetchResult> {
+export async function fetchRaw(now = new Date(), backup?: Raw, fredKey = process.env.FRED_API_KEY?.trim()): Promise<FetchResult> {
   const start = `${now.getUTCFullYear() - 3}-01-01`, today = now.toISOString().slice(0, 10), since2y = `${now.getUTCFullYear() - 2}-${today.slice(5)}`;
   const fredSlot = limiter(6), yahooSlot = limiter(8), nasdaqSlot = limiter(6);
   const via: string[] = [];

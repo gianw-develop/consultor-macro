@@ -24,11 +24,11 @@ export async function runProbes() {
     nasdaq_XLY: probe(`https://api.nasdaq.com/api/quote/XLY/historical?assetclass=etf&fromdate=2026-10-01&todate=${today}&limit=5`, { Accept: "application/json" }),
     cboe_vix: probe("https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv"),
     fred_plain: probe("https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2"),
-    fred_api: probe("https://api.stlouisfed.org/fred/series/observations?series_id=DGS2&file_type=json"),
+    fred_api: probe(`https://api.stlouisfed.org/fred/series/observations?series_id=DGS2&file_type=json&limit=1${process.env.FRED_API_KEY ? `&api_key=${encodeURIComponent(process.env.FRED_API_KEY.trim())}` : ""}`),
     nasdaq_SPX: probe(`https://api.nasdaq.com/api/quote/SPX/historical?assetclass=index&fromdate=2026-10-01&todate=${today}&limit=5`, { Accept: "application/json" }),
     nasdaq_SOX: probe(`https://api.nasdaq.com/api/quote/SOX/historical?assetclass=index&fromdate=2026-10-01&todate=${today}&limit=5`, { Accept: "application/json" }),
     nasdaq_GC: probe(`https://api.nasdaq.com/api/quote/GC%3ACMX/historical?assetclass=commodities&fromdate=2026-10-01&todate=${today}&limit=5`, { Accept: "application/json" }),
   };
   const out = Object.fromEntries(await Promise.all(Object.entries(probes).map(async ([k, p]) => [k, await p])));
-  return { at: new Date().toISOString(), region: process.env.VERCEL_REGION ?? null, series: { fred: FRED_SERIES.length, yahoo: YAHOO_SERIES.length }, out };
+  return { at: new Date().toISOString(), fredKey: process.env.FRED_API_KEY ? `configurada (${process.env.FRED_API_KEY.trim().length} caracteres)` : "no configurada", region: process.env.VERCEL_REGION ?? null, series: { fred: FRED_SERIES.length, yahoo: YAHOO_SERIES.length }, out };
 }
