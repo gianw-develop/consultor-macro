@@ -55,7 +55,11 @@ export function breadthOn(b: Breadth, date: string): Breadth {
 }
 
 export type Change = { kind: "family" | "step" | "card"; label: string; from: string; to: string; effect: "bull" | "bear" };
-export type Evolution = { since: string; changes: Change[]; steady: string[]; timeline: { date: string; changes: Change[] }[] };
+export type Evolution = {
+  since: string; changes: Change[]; steady: string[]; timeline: { date: string; changes: Change[] }[];
+  /** Frente a la sesión anterior: qué ha cambiado desde ayer y si el resumen se mantiene. */
+  daily: { since: string; changes: Change[]; sameVerdict: boolean; sameRegime: boolean; verdictBefore: string; regimeBefore: string };
+};
 
 const FAM: Record<FamilyTone, [number, string]> = { red: [0, "en contra"], mixed: [1, "en alerta"], neutral: [2, "neutral"], green: [3, "a favor"] };
 const CARD: Record<CardTone, [number, string]> = { bear: [0, "en contra"], warn: [1, "en alerta"], flat: [2, "neutral"], bull: [3, "a favor"] };
@@ -105,5 +109,8 @@ export function evolution(raw: Raw, breadth: Breadth, now: Reading, weeks = 8): 
   const snaps = fridays.map(d => ({ date: d, r: at(d) }));
   const timeline = [{ date: today, changes: diffReadings(snaps[0].r, now) }, ...snaps.slice(0, -1).map((s, i) => ({ date: s.date, changes: diffReadings(snaps[i + 1].r, s.r) }))]
     .filter(t => t.changes.length);
-  return { since: weekAgo, changes, steady, timeline };
+  const prevSession = [...(raw.yahoo["^GSPC"] ?? [])].reverse().find(p => p.period < today)?.period ?? addDays(today, -1);
+  const y = at(prevSession);
+  const daily = { since: prevSession, changes: diffReadings(y, now), sameVerdict: y.verdict.label === now.verdict.label, sameRegime: y.regime.name === now.regime.name, verdictBefore: y.verdict.label, regimeBefore: y.regime.name };
+  return { since: weekAgo, changes, steady, timeline, daily };
 }

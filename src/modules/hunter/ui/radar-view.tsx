@@ -40,9 +40,16 @@ function Evolution({ r }: { r: Reading }) {
   if (!e) return null;
   const fam = (c: Change) => c.kind !== "card";
   const bull = e.changes.filter(c => c.effect === "bull"), bear = e.changes.filter(c => c.effect === "bear");
+  const d = e.daily;
   return <section id="cambios" aria-labelledby="cambios-t">
     <div className="eyebrow">Paso a paso</div>
-    <h2 id="cambios-t">¿Qué ha cambiado desde el {shortDate(e.since)}?</h2>
+    <h2 id="cambios-t">¿Qué ha cambiado?</h2>
+    <div className="h-answer"><span className="lbl">Desde la sesión anterior ({shortDate(d.since)})</span>
+      <p className="big"><span className={`h-pill ${d.sameVerdict && d.sameRegime ? "flat" : "warn"}`}>{d.sameVerdict && d.sameRegime ? "Mismo resumen, misma dirección" : "La lectura cambia"}</span></p>
+      <p>{d.sameVerdict ? `Veredicto: ${r.verdict.label.toLowerCase()}, igual que ayer.` : `Veredicto: de «${d.verdictBefore}» a «${r.verdict.label}».`} {d.sameRegime ? `Régimen: ${r.regime.name}, sin cambios.` : `Régimen: de ${d.regimeBefore} a ${r.regime.name}.`}</p>
+      {d.changes.length ? <ChangeList list={d.changes} empty="" /> : <p className="muted" style={{ fontSize: 14 }}>Ninguna señal ha cambiado de estado desde ayer.</p>}
+    </div>
+    <h3 style={{ fontSize: 16 }}>En la última semana (desde el {shortDate(e.since)})</h3>
     <div className="h-row" data-balance="260">
       <div className="h-panel"><h3 style={{ fontSize: 15, color: "var(--bull)" }}>Da fuerza a la tesis alcista</h3><ChangeList list={[...bull.filter(fam), ...bull.filter(c => !fam(c))]} empty="Nada nuevo a favor." /></div>
       <div className="h-panel"><h3 style={{ fontSize: 15, color: "var(--bear)" }}>Da fuerza a la tesis bajista</h3><ChangeList list={[...bear.filter(fam), ...bear.filter(c => !fam(c))]} empty="Nada nuevo en contra." /></div>

@@ -15,7 +15,8 @@
     "test:notebook": "tsc -p tsconfig.foundation.json && node --test tests/notebook.test.cjs",
     "hunter:snapshot": "tsc -p tsconfig.foundation.json && node scripts/hunter-snapshot.mjs",
     "hunter:breadth": "python3 scripts/hunter_breadth.py",
-    "test:hunter": "tsc -p tsconfig.foundation.json && node --test tests/hunter.test.cjs"
+    "test:hunter": "tsc -p tsconfig.foundation.json && node --test tests/hunter.test.cjs",
+    "hunter:resumen": "tsc -p tsconfig.foundation.json && node scripts/hunter-resumen.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

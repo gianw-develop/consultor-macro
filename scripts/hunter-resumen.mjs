@@ -1,0 +1,37 @@
+// Resumen diario del Radar Cazador en texto: veredicto, régimen, qué cambió desde la sesión anterior y en la semana,
+// las fórmulas del método y lo próximo de la agenda. Uso: npm run hunter:resumen
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+const require = createRequire(import.meta.url);
+const B = "../.foundation-test-build/modules/hunter/";
+const { fetchRaw, mergeRaw } = require(B + "fetch-raw.js");
+const { computeReading } = require(B + "compute.js");
+const { evolution } = require(B + "evolution.js");
+const read = f => JSON.parse(readFileSync(new URL(`../src/modules/hunter/${f}`, import.meta.url), "utf8"));
+const backup = read("baseline.json"), breadth = read("breadth.json");
+const live = await fetchRaw(new Date(), backup);
+const raw = mergeRaw(live.raw, backup);
+const r = computeReading(raw, breadth, true), e = evolution(raw, breadth, r);
+const day = d => new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const line = c => `${c.effect === "bull" ? "+" : "−"} ${c.label}: ${c.from} → ${c.to}`;
+const out = [];
+out.push(`RADAR CAZADOR · cierre del ${day(r.asOf)}`);
+out.push(`Veredicto: ${r.verdict.label}${r.verdict.sub ? ` (${r.verdict.sub})` : ""} · ${r.verdict.red} en contra, ${r.verdict.mixed} en alerta, ${r.verdict.green} a favor, ${r.verdict.neutral} neutral`);
+out.push(`Régimen: ${r.regime.name}${r.regime.toward ? `, desplazándose hacia ${r.regime.toward}` : ""}`);
+const d = e.daily;
+out.push("", `DESDE LA SESIÓN ANTERIOR (${day(d.since)})`);
+out.push(d.sameVerdict && d.sameRegime ? "Mismo resumen, misma dirección." : `Cambia la lectura: veredicto «${d.verdictBefore}» → «${r.verdict.label}»; régimen ${d.regimeBefore} → ${r.regime.name}.`);
+out.push(...(d.changes.length ? d.changes.map(line) : ["Ninguna señal ha cambiado de estado."]));
+out.push("", `EN LA ÚLTIMA SEMANA (desde el ${day(e.since)})`);
+out.push(...(e.changes.length ? e.changes.filter(c => c.kind !== "card").map(line) : ["Sin cambios de familia ni de fórmula."]), `Sin cambios: ${e.steady.join(", ") || "ninguna familia"}.`);
+out.push("", "FAMILIAS");
+for (const f of r.families) out.push(`· ${f.name}: ${({ red: "en contra", mixed: "en alerta", green: "a favor", neutral: "neutral" })[f.tone]} (${f.note})`);
+const n = l => l.filter(s => s.ok).length;
+out.push("", "FÓRMULAS");
+out.push(`Compra: ${n(r.formulas.buy)} de 4 · ${r.formulas.buy.map(s => `${s.ok ? "✓" : "○"} ${s.label}`).join(" | ")}`);
+out.push(`Filtro de agosto de 2022: ${r.formulas.buyFilter.ok ? "ACTIVO" : "superado"} (${r.formulas.buyFilter.detail})`);
+out.push(`Tesis bajista: ${n(r.formulas.sell)} de 3 · ${r.formulas.sell.map(s => `${s.ok ? "✓" : "○"} ${s.label}`).join(" | ")}`);
+out.push(`Confirmación −10: ${r.formulas.confirm.ok ? "SÍ" : "no"} (${r.formulas.confirm.detail})`);
+out.push("", "PRÓXIMO", ...r.agenda.slice(0, 3).map(a => `· ${a.when}: ${a.title}`));
+out.push("", `Fuentes: ${live.via.join(", ")} · amplitud al ${breadth.asOf} · consultormacro.com/annienexus`);
+console.log(out.join("\n"));
