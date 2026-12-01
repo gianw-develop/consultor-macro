@@ -1,0 +1,45 @@
+# Datos del Radar Cazador. La web (Vercel) no puede descargar los datos de la Fed (FRED bloquea su servidor),
+# así que este proceso los descarga, actualiza las copias del repositorio y Vercel republica la web sola.
+name: Datos diarios del Radar
+on:
+  schedule:
+    - cron: "45 13 * * 1-5"   # 8:45 Nueva York: tras IPC, PCE, empleo y subsidios (8:30)
+    - cron: "20 16 * * 1-5"   # 11:20 Nueva York: confianza Michigan y otros datos de las 10:00
+    - cron: "15 22 * * 1-5"   # 17:15 Nueva York: cierre del mercado, bonos y amplitud del S&P 500
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: radar-datos
+  cancel-in-progress: false
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Series de la Fed, OCDE y mercado
+        run: npm run hunter:snapshot
+      - uses: actions/setup-python@v5
+        if: github.event.schedule == '15 22 * * 1-5' || github.event_name == 'workflow_dispatch'
+        with:
+          python-version: "3.12"
+      - name: Amplitud del S&P 500 y del Dow (al cierre)
+        if: github.event.schedule == '15 22 * * 1-5' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: pip install --quiet pandas && python3 scripts/hunter_breadth.py
+      - name: Guardar y publicar
+        run: |
+          git add src/modules/hunter/baseline.json src/modules/hunter/breadth.json
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git -c user.name="gianw-develop" -c user.email="262968376+gianw-develop@users.noreply.github.com" \
+            commit -m "Datos del Radar: actualización automática $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git pull --rebase origin main
+          git push origin HEAD:main
