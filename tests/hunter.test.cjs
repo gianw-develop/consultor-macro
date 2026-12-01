@@ -108,7 +108,7 @@ test('from a server where FRED hangs and Yahoo answers 429, prices still arrive 
     assert.ok(Date.now() - t < 9000, 'no espera a FRED más de lo necesario');
     assert.equal(r.fredOk, 0);
     assert.equal(r.yahooOk, 0);
-    assert.equal(r.altOk, 19); // 16 ETF + NDX + SOX + VIX
+    assert.equal(r.altOk, 18); // 15 ETF + NDX + SOX + VIX
     assert.equal(r.raw.yahoo['^VIX'].at(-1).value, 16.35);
     assert.equal(r.raw.yahoo['^GSPC'].at(-1).period, '2026-11-30'); // S&P prolongado con SPY
     assert.ok(r.raw.yahoo['^GSPC'].length > 100);
@@ -143,11 +143,21 @@ test('Fed meeting days are read from its calendar page (decision = last day)', (
   assert.equal(buildAgenda({}, ctx, '2026-12-01').find(x => x.title === 'Decisión de la Fed').date, '2026-12-09'); // respaldo
 });
 
-test('ISM PMIs land on the 1st and 3rd business days of the month at 16:00 Madrid', () => {
-  const { ismDates, buildAgenda } = require('../.foundation-test-build/modules/hunter/agenda.js');
-  assert.deepEqual(ismDates('2026-12-01'), { ism: ['2026-12-01', '2027-01-04'], ismsrv: ['2026-12-03', '2027-01-06'] });
-  const ctx = { clNow: 1, clUp: 0, cpiNow: 1, cpiEma: 1, cpiMax12: 1, pceNow: 1, pceEma: 1, gap: 0, michNow: 60, permitYoY: 0 };
-  const a = buildAgenda({}, ctx, '2026-12-02', 20);
-  assert.equal(a.find(x => x.title === 'PMI de servicios ISM de noviembre').when, 'Jueves 3 dic · 16:00 (Madrid)');
-  assert.equal(a.find(x => x.title.startsWith('PMI manufacturero')).date, '2027-01-04');
+
+test('the method formulas (M20) and the weekly evolution come out of the data', () => {
+  const { evolution, knownOn, fridaysBefore } = require('../.foundation-test-build/modules/hunter/evolution.js');
+  const r = computeReading(baseline, breadth, true);
+  assert.equal(r.formulas.buy.length, 4);
+  assert.equal(r.formulas.sell.length, 3);
+  assert.ok(r.formulas.buy.every(s => typeof s.ok === 'boolean' && s.detail && s.source));
+  assert.equal(r.formulas.buy[0].ok, !(r.families[0].note.startsWith('IPC sobre')));
+  assert.ok(!('p4b' in r.cards));
+  assert.ok(r.cards.p3.some(c => c.id === 'm1') && r.cards.p3.some(c => c.id === 'uscli') && !r.cards.p3.some(c => c.id === 'hy'));
+  // un dato mensual no se conoce hasta que se publica: el IPC de octubre no existe el 1 de noviembre
+  const k = knownOn(baseline, '2026-11-01');
+  assert.ok(k.fred.CPIAUCNS.every(p => p.period <= '2026-09-19'));
+  assert.deepEqual(fridaysBefore('2026-12-01', 2), ['2026-11-27', '2026-11-20']);
+  const e = evolution(baseline, breadth, r, 4);
+  assert.equal(e.steady.length + new Set(e.changes.filter(c => c.kind === 'family').map(c => c.label)).size, 7);
+  assert.ok(e.timeline.every(t => t.changes.length > 0));
 });

@@ -35,6 +35,10 @@ def main():
     with cf.ThreadPoolExecutor(6) as ex:
         data = {s: v for s, v in ex.map(yahoo, syms) if v is not None}
     px = pd.DataFrame(data).sort_index().ffill(limit=3)
+    # Solo sesiones cerradas: con el mercado abierto, la vela de hoy está a medias.
+    ny = pd.Timestamp.now(tz="America/New_York")
+    if px.index[-1].date() == ny.date() and ny.hour * 60 + ny.minute < 16 * 60 + 15:
+        px = px.iloc[:-1]
     sp_cols = [s.replace(".", "-") for s in cons["Symbol"] if s.replace(".", "-") in px.columns]
     sp = px[sp_cols]
     faltan = [s for s in DOW + ["^GSPC", "^DJI", "QQQ", "QQEW", "SPY", "RSP"] if s not in px.columns]
@@ -63,6 +67,21 @@ def main():
     wk = pd.DataFrame({"h": hi, "l": lo}).resample("W-FRI").sum().tail(16)
     recent = pct.tail(63)
 
+    # Impulso de amplitud (M11, M19): de una zona deprimida (≤22 %) a ≥90 % en ≤100 días.
+    imp, lastlow = [], None
+    for d, v in pct.items():
+        if v <= 22:
+            lastlow = d
+        if v >= 90 and lastlow is not None and (d - lastlow).days <= 100:
+            imp.append([lastlow.strftime("%Y-%m-%d"), d.strftime("%Y-%m-%d")]); lastlow = None
+    # Línea acumulada de nuevos máximos − mínimos con su media de 50 (CUM High Low de la M20).
+    full = sp.rolling(252, min_periods=200).max().notna().sum(axis=1) > 400
+    nhnl = (hi - lo).where(full).dropna()
+    cum = nhnl.cumsum(); cma = cum.rolling(50).mean()
+    side = (cum > cma).where(cma.notna()).dropna().astype(int)
+    flips = side.diff().fillna(0) != 0
+    cum_since = side.index[flips][-1] if flips.any() else side.index[0]
+
     out = {
         "asOf": last.strftime("%Y-%m-%d"), "peak": peak.strftime("%Y-%m-%d"),
         "m7": round(float(pk[M7].mean()), 2), "rest": round(float(pk[rest].mean()), 2),
@@ -75,6 +94,10 @@ def main():
         "pct50": round(float(pct.iloc[-1]), 1), "pct50Min": round(float(recent.min()), 1), "pct50MinDate": recent.idxmin().strftime("%Y-%m-%d"),
         "pct50Weekly": [round(float(v), 1) for v in pct.resample("W-FRI").last().tail(52)],
         "newhl": {"d": [i.strftime("%Y-%m-%d") for i in wk.index], "h": [int(v) for v in wk.h], "l": [int(v) for v in wk.l]},
+        "pct50Daily": {"d": [i.strftime("%Y-%m-%d") for i in pct.tail(130).index], "v": [round(float(v), 1) for v in pct.tail(130)]},
+        "impulses": imp[-5:],
+        "cum": {"above": bool(side.iloc[-1]), "since": cum_since.strftime("%Y-%m-%d"), "d": [i.strftime("%Y-%m-%d") for i in cum.tail(130).index],
+                "line": [round(float(v)) for v in cum.tail(130)], "ma": [round(float(v)) for v in cma.tail(130)]},
     }
     json.dump(out, open(OUT, "w"))
     print(json.dumps({k: out[k] for k in ["asOf", "peak", "m7", "rest", "pct50"]}))

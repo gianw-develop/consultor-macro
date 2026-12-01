@@ -106,3 +106,22 @@ textarea.h-input{resize:vertical}
 .h-mini-btn{justify-self:start;font:500 12px var(--font-mono);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:36px}
 .h-mini-btn:hover:not(:disabled){color:var(--bear);border-color:var(--bear)}
 .hunter .h-panel h2{font-size:20px!important}
+/* Qué ha cambiado y fórmulas paso a paso */
+.h-chg{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.h-chg li{font-size:14px;line-height:1.4;padding-left:16px;position:relative}
+.h-chg li:before{position:absolute;left:0;font-weight:700}
+.h-chg li.bull:before{content:"+";color:var(--bull)}
+.h-chg li.bear:before{content:"−";color:var(--bear)}
+.h-chg b{font-weight:500}
+.h-timeline summary{cursor:pointer;font-weight:500;color:var(--amber)}
+.h-timeline>div{display:grid;grid-template-columns:70px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.h-timeline .when{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+.h-steps ol{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}
+.h-steps li{display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:start}
+.h-steps li .mark{font-size:16px;color:var(--muted);line-height:1.3}
+.h-steps li.ok .mark{color:var(--amber)}
+.h-steps.bull li.ok .mark{color:var(--bull)}
+.h-steps.bear li.ok .mark{color:var(--bear)}
+.h-steps li b{font-weight:500;font-size:14px;display:block}
+.h-steps li small{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+.h-steps.alert{border-color:rgba(255,99,99,.45)}

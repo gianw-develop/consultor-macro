@@ -1,7 +1,7 @@
 /**
  * Agenda automática del Radar: fechas del calendario oficial de publicaciones de FRED (BLS, BEA, Fed, Census…)
  * y frases escritas con los valores del día. Si no hay calendario, reglas fijas (subsidios cada jueves,
- * empleo el primer viernes). CLI de la OCDE y resultados de las grandes tecnológicas: fecha aproximada.
+ * empleo el primer viernes). CLI de la OCDE: fecha aproximada. Solo las publicaciones que usa el método.
  */
 import type { AgendaItem } from "./content";
 import { fmt } from "./math";
@@ -42,7 +42,7 @@ export type AgendaCtx = {
 };
 
 // Hora de publicación en Nueva York.
-const HOUR: Record<string, [number, number]> = { claims: [8, 30], nfp: [8, 30], cpi: [8, 30], pce: [8, 30], gdp: [8, 30], permit: [8, 30], mich: [10, 0], fomc: [14, 0], ism: [10, 0], ismsrv: [10, 0] };
+const HOUR: Record<string, [number, number]> = { claims: [8, 30], nfp: [8, 30], cpi: [8, 30], pce: [8, 30], gdp: [8, 30], permit: [8, 30], mich: [10, 0], fomc: [14, 0] };
 
 const offsetMin = (tz: string, at: Date) => {
   const name = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "shortOffset" }).formatToParts(at).find(p => p.type === "timeZoneName")?.value ?? "GMT";
@@ -74,28 +74,15 @@ export function ruleDates(today: string): Releases {
   return { claims: [iso(thu)], nfp: [iso(ff)] };
 }
 
-/** ISM: industrial el 1.er día hábil del mes y servicios el 3.º (sin fines de semana ni Año Nuevo). */
-export function ismDates(today: string): Releases {
-  const t = new Date(`${today}T12:00:00Z`);
-  const nth = (y: number, m: number, n: number) => {
-    const d = new Date(Date.UTC(y, m, 1, 12));
-    let k = 0;
-    for (;;) { const wd = d.getUTCDay(), holiday = d.getUTCMonth() === 0 && d.getUTCDate() === 1; if (wd !== 0 && wd !== 6 && !holiday && ++k === n) return iso(d); d.setUTCDate(d.getUTCDate() + 1); }
-  };
-  const y = t.getUTCFullYear(), m = t.getUTCMonth();
-  return { ism: [nth(y, m, 1), nth(y, m + 1, 1)], ismsrv: [nth(y, m, 3), nth(y, m + 1, 3)] };
-}
-
-/** Fecha aproximada de la OCDE (hacia el día 10) y de los resultados de las grandes (finales de ene/abr/jul/oct). */
+/** Fecha aproximada de la OCDE (hacia el día 10 de cada mes). */
 function approxDates(today: string) {
   const t = new Date(`${today}T12:00:00Z`), y = t.getUTCFullYear(), m = t.getUTCMonth();
   const cli = new Date(Date.UTC(y, t.getUTCDate() > 12 ? m + 1 : m, 10, 12));
-  const q = [0, 3, 6, 9].map(mm => new Date(Date.UTC(y, mm, 28, 12))).concat(new Date(Date.UTC(y + 1, 0, 28, 12))).find(d => iso(d) >= today)!;
-  return { cli: iso(cli), capex: iso(q) };
+  return { cli: iso(cli) };
 }
 
 export function buildAgenda(releases: Releases | undefined, c: AgendaCtx, today: string, max = 8): AgendaItem[] {
-  const rules = { ...ruleDates(today), ...ismDates(today) };
+  const rules = ruleDates(today);
   const next = (k: string) => [...(releases?.[k] ?? []), ...(rules[k] ?? []), ...(k === "fomc" ? FOMC_FALLBACK : [])].filter(d => d >= today).sort()[0];
   const inflHigh = c.cpiNow > c.cpiEma;
   const priced = c.gap > 0.25 ? "más subidas de tipos" : c.gap < -0.25 ? "bajadas de tipos" : "tipos sin cambios";
@@ -127,21 +114,12 @@ export function buildAgenda(releases: Releases | undefined, c: AgendaCtx, today:
   add("pce", d => `PCE de ${monthName(d)} (BEA)`, [
     `Último dato ${fmt(c.pceNow, 2, { unit: " %" })} frente a su media de 10 meses ${fmt(c.pceEma, 2, { unit: " %" })}: ${c.pceNow > c.pceEma ? "si sigue por encima, la Fed no ayuda." : "si se mantiene por debajo, la Fed tiene margen para bajar tipos."}`,
   ]);
-  add("ism", d => `PMI manufacturero ISM de ${monthName(d)}`, [
-    "Por encima de 50 la industria crece; por debajo de 45 durante meses suele coincidir con recesión. Importa más la dirección que el nivel.",
-    "Lo clave: nuevos pedidos (lo más adelantado: producción de los próximos meses) y precios pagados (adelanta la inflación de bienes).",
-  ]);
-  add("ismsrv", d => `PMI de servicios ISM de ${monthName(d)}`, [
-    "Los servicios son el grueso de la economía de EE. UU.: si caen por debajo de 50, el crecimiento pasaría a rojo.",
-    "Sus precios pagados reflejan la inflación pegajosa (alquileres, salarios): si siguen altos, la Fed no ayuda.",
-  ]);
   add("gdp", () => "PIB · nueva estimación (BEA)", ["Dato retrasado: confirma lo que anticiparon los adelantados. Importa la revisión del consumo y de la inversión."]);
   add("permit", d => `Permisos de construcción de ${monthName(d)}`, [`Interanual hoy ${fmt(c.permitYoY, 1, { sign: true, unit: " %" })}. Por debajo de −5 % → la construcción se enfría: aviso adelantado para el crecimiento.`]);
   add("mich", d => `Confianza del consumidor de ${monthName(d, 0)} (Michigan)`, [`Hoy ${fmt(c.michNow, 1)}. Por debajo de 55 → consumidor muy pesimista; con el empleo débil, el consumo se frenaría.`]);
 
   const a = approxDates(today);
   items.push({ date: a.cli, when: `Hacia el ${shortDay(a.cli)} · fecha aproximada`, title: "CLI de la OCDE (G7 y G20)", ifs: ["G7 girando a la baja → la señal de más peso; con el G20 cayendo, el crecimiento pasaría a rojo.", "G7 sigue subiendo → la economía todavía sostiene la tesis alcista de fondo."] });
-  items.push({ date: a.capex, when: `Finales de ${monthName(a.capex, 0)} · fecha aproximada`, title: "Resultados y guías de inversión de las grandes de la IA", ifs: ["Si recortan la inversión prevista → se activa la cadena del ciclo de capital: inversión, empleo, recesión.", "Si la mantienen o la suben → el motor de la IA sigue tirando de los semiconductores."] });
 
   return items.sort((x, y) => x.date.localeCompare(y.date)).slice(0, max);
 }

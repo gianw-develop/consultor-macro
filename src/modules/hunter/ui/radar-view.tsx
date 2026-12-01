@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { Card, Reading } from "../compute";
+import type { Card, Reading, Step } from "../compute";
+import type { Change } from "../evolution";
 import { fmt } from "../math";
 import { Bars, Quadrant, Sparkline } from "./charts";
 import { Balance } from "./balance";
@@ -25,6 +26,41 @@ function InfoCard({ c }: { c: Card }) {
     {c.spark && <Sparkline series={c.spark} refLine={c.ref} label={c.title} />}
     <p className="h-today">{c.today}</p>
   </article>;
+}
+
+const shortDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
+
+function ChangeList({ list, empty }: { list: Change[]; empty: string }) {
+  return list.length ? <ul className="h-chg">{list.map((c, i) => <li key={i} className={c.effect}><b>{c.label}</b> <span className="muted">{c.from} → {c.to}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>{empty}</p>;
+}
+
+/** Qué ha cambiado: lo que suma a cada tesis, lo que no se mueve y la línea de evidencia. */
+function Evolution({ r }: { r: Reading }) {
+  const e = r.evolution;
+  if (!e) return null;
+  const fam = (c: Change) => c.kind !== "card";
+  const bull = e.changes.filter(c => c.effect === "bull"), bear = e.changes.filter(c => c.effect === "bear");
+  return <section id="cambios" aria-labelledby="cambios-t">
+    <div className="eyebrow">Paso a paso</div>
+    <h2 id="cambios-t">¿Qué ha cambiado desde el {shortDate(e.since)}?</h2>
+    <div className="h-row" data-balance="260">
+      <div className="h-panel"><h3 style={{ fontSize: 15, color: "var(--bull)" }}>Da fuerza a la tesis alcista</h3><ChangeList list={[...bull.filter(fam), ...bull.filter(c => !fam(c))]} empty="Nada nuevo a favor." /></div>
+      <div className="h-panel"><h3 style={{ fontSize: 15, color: "var(--bear)" }}>Da fuerza a la tesis bajista</h3><ChangeList list={[...bear.filter(fam), ...bear.filter(c => !fam(c))]} empty="Nada nuevo en contra." /></div>
+    </div>
+    <p className="muted" style={{ fontSize: 14 }}><b>Sin cambios:</b> {e.steady.length ? e.steady.join(", ") : "ninguna familia"}{e.steady.length === 7 ? ". La lectura se mantiene." : "."}</p>
+    {e.timeline.length > 0 && <details className="h-panel h-timeline"><summary>Línea de evidencia: cambios semana a semana</summary>
+      {e.timeline.map(t => <div key={t.date}><span className="when">{shortDate(t.date)}</span><ChangeList list={t.changes} empty="" /></div>)}
+      <p className="muted" style={{ fontSize: 12 }}>Cada semana se reconstruye con los datos que ya se conocían ese día (con su retraso de publicación). La amplitud por empresa (Magníficas 7, Dow) solo existe para hoy.</p>
+    </details>}
+  </section>;
+}
+
+function Steps({ title, list, tone }: { title: string; list: Step[]; tone: "bull" | "bear" }) {
+  const done = list.filter(s => s.ok).length;
+  return <div className={`h-panel h-steps ${tone}`}>
+    <h3 style={{ fontSize: 15 }}>{title} <span className={`h-pill ${done === list.length ? tone : done ? "warn" : "flat"}`}>{done} de {list.length}</span></h3>
+    <ol>{list.map(s => <li key={s.id} className={s.ok ? "ok" : ""}><span className="mark" aria-label={s.ok ? "cumplido" : "pendiente"}>{s.ok ? "✓" : "○"}</span><div><b>{s.label}</b><small>{s.detail} · {s.source}</small></div></li>)}</ol>
+  </div>;
 }
 
 function Stop({ id, n, eyebrow, title, answer, children, take, next }: { id: string; n: number; eyebrow: string; title: string; answer?: Reading["answers"][string]; children: React.ReactNode; take?: string; next?: [string, string] }) {
@@ -68,6 +104,7 @@ export function RadarView({ r }: { r: Reading }) {
           </div>
         </div>
         <div className="h-answer"><span className="lbl">Hoy en tres frases</span>{r.sentences.map((s, i) => <p key={i}>{i + 1}. {s}</p>)}</div>
+        <Evolution r={r} />
         <ol className="h-route h-row" data-balance="170">
           {["Cuadrante de régimen", "¿Qué va a hacer la Fed?", "¿La economía aguanta?", "¿Hacia dónde va el dinero?", "La cuerda", "¿Qué dice el precio?", "El recuento", "Agenda del cazador"].map((t, i) => <li key={t}><a href={`#p${i + 1}`}><span>{i + 1}</span>{t}</a></li>)}
         </ol>
@@ -99,8 +136,6 @@ export function RadarView({ r }: { r: Reading }) {
         <div className="h-panel"><div className="h-scroll"><table className="h-heat"><thead><tr><th>Sector</th><th>1 mes</th><th>3 meses</th><th>Desde el techo del S&amp;P</th></tr></thead><tbody>
           {r.sectors.map(s => <tr key={s.sym}><td><b className="mono">{s.sym}</b> {s.name}</td>{[s.m1, s.m3, s.peak].map((v, i) => { const a = Math.min(Math.abs(v) / 15, 1), c = v >= 0 ? "var(--bull)" : "var(--bear)"; return <td key={i} className="c" style={{ color: c, background: `color-mix(in srgb, ${c} ${Math.round(a * 28)}%, transparent)` }}>{fmt(v, 1, { sign: true, unit: " %" })}</td>; })}</tr>)}
         </tbody></table></div><p className="muted" style={{ fontSize: 13 }}>Ordenado por 3 meses. Arriba, lo que más sube; abajo, lo que más cae.</p></div>
-        <h3 className="muted" style={{ fontSize: 15 }}>Apetito por riesgo y refugios</h3>
-        <div className="h-row" data-balance="250">{r.cards.p4b.map(c => <InfoCard key={c.id} c={c} />)}</div>
       </Stop>
 
       <Stop id="p5" n={5} eyebrow="La cuerda" title="La cuerda: ¿cuántos tiran del mercado?" answer={r.answers.p5} take={r.takes.p5} next={["p6", "¿qué dice el precio?"]}>
@@ -147,11 +182,24 @@ export function RadarView({ r }: { r: Reading }) {
           <div><b style={{ color: "var(--flat)" }}>{r.verdict.neutral}</b><span className="muted">neutral</span></div>
         </div>
         <div className="h-famlist">{r.families.map(f => <div key={f.id}><span style={{ fontWeight: 500 }}>{f.name}</span><span className={`h-pill ${FAM_TONE[f.tone]}`}>{FAM_LABEL[f.tone]} · {f.note}</span></div>)}</div>
+        <h3 style={{ fontSize: 17, marginTop: 8 }}>Las fórmulas del método</h3>
+        <div className="h-row" data-balance="300">
+          <div style={{ display: "grid", gap: 10 }}>
+            <Steps title="Compra de medio plazo · 4 pasos" list={r.formulas.buy} tone="bull" />
+            <div className={`h-panel h-steps ${r.formulas.buyFilter.ok ? "alert" : ""}`}><p style={{ fontSize: 14 }}><span className={`h-pill ${r.formulas.buyFilter.ok ? "bear" : "bull"}`}>{r.formulas.buyFilter.ok ? "Filtro activo" : "Filtro superado"}</span> {r.formulas.buyFilter.label}. <span className="muted">{r.formulas.buyFilter.detail}.</span></p>
+              <p className="muted" style={{ fontSize: 13 }}>Refuerzos: {r.formulas.buyBoost.map(s => `${s.ok ? "✓" : "○"} ${s.label} (${s.detail})`).join(" · ")}.</p></div>
+          </div>
+          <div style={{ display: "grid", gap: 10 }}>
+            <Steps title="Tesis bajista · 3 señales" list={r.formulas.sell} tone="bear" />
+            <div className={`h-panel h-steps ${r.formulas.confirm.ok ? "alert" : ""}`}><p style={{ fontSize: 14 }}><span className={`h-pill ${r.formulas.confirm.ok ? "bear" : "flat"}`}>{r.formulas.confirm.ok ? "Confirmada" : "Sin confirmar"}</span> {r.formulas.confirm.label}.</p><p className="muted" style={{ fontSize: 13 }}>{r.formulas.confirm.detail}</p></div>
+          </div>
+        </div>
+        <p className="muted" style={{ fontSize: 13 }}>Ninguna fórmula es una orden automática: dicen hacia dónde hay tesis y cuánta confirmación tiene. Cómo entrar: anticipada (gira la macro, tamaño pequeño) y confirmada (acompañan la rotación y el precio). Cada tesis lleva escrito el dato que la invalida.</p>
         <div className="h-panel"><h3 style={{ fontSize: 15 }}>Umbral de anticipación AWNexus</h3>
           <p><b className="mono">{r.verdict.red} de 7</b> familias en contra. Con 5 de 7 y el CLI del G7 entre ellas (el indicador de más peso), hay base para anticiparse a una tendencia bajista. Regla del CLI: un primer mes sin crecer es la alerta; un segundo mes cayendo, la confirmación.</p></div>
         <div className="h-panel"><h3 style={{ fontSize: 15 }}>Qué cambiaría la lectura</h3>
           <p><span className="h-pill bear">Hacia bajista confirmada</span> XLF/XLP toca −10 · la curva 10Y−2Y toca 0 · el CLI del G7 gira a la baja · los subsidios suben 3 semanas seguidas · los mínimos de 1 año pasan de 100.</p>
-          <p><span className="h-pill bull">Hacia alcista</span> el PCE vuelve bajo su media · el 2 años gira a la baja · el % de acciones sobre su media de 50 pasa de 20 a 90 · XLY/XLP recupera sus dos EMA.</p></div>
+          <p><span className="h-pill bull">Hacia alcista</span> el IPC cruza bajo su EMA de 10 meses · el 2 años gira a la baja · el % de acciones sobre su media de 50 pasa de 20 a 90 · XLY/XLP recupera sus dos EMA.</p></div>
       </Stop>
 
       <Stop id="p8" n={8} eyebrow="Agenda del cazador" title="Agenda del cazador: qué viene y qué haremos">

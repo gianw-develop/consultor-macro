@@ -9,6 +9,7 @@ import baseline from "./baseline.json";
 import breadthSnapshot from "./breadth.json";
 import { computeReading, type Breadth, type Raw, type Reading } from "./compute";
 import { FRED_SERIES, YAHOO_SERIES, fetchRaw, mergeRaw } from "./fetch-raw";
+import { evolution } from "./evolution";
 
 const BACKUP = baseline as unknown as Raw;
 const BREADTH = breadthSnapshot as unknown as Breadth;
@@ -32,10 +33,12 @@ const cachedRaw = unstable_cache(async () => {
 export async function getHunterReading(budgetMs = 3000): Promise<{ reading: Reading & { feed: Feed }; pending: Promise<unknown> | null }> {
   const job = cachedRaw();
   const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), budgetMs));
-  const backup = () => ({ ...computeReading(BACKUP, BREADTH, false), feed: "backup" as Feed });
+  // Lectura + evolución (qué ha cambiado esta semana y en las 8 anteriores).
+  const read = (raw: Raw, live: boolean) => { const r = computeReading(raw, BREADTH, live); return { ...r, evolution: evolution(raw, BREADTH, r) }; };
+  const backup = () => ({ ...read(BACKUP, false), feed: "backup" as Feed });
   try {
     const got = await Promise.race([job, timeout]);
-    if (got) return { reading: { ...computeReading(mergeRaw(got.raw, BACKUP), BREADTH, got.feed === "live"), feed: got.feed, via: got.via }, pending: null };
+    if (got) return { reading: { ...read(mergeRaw(got.raw, BACKUP), got.feed === "live"), feed: got.feed, via: got.via }, pending: null };
     return { reading: backup(), pending: job.catch(() => null) };
   } catch (e) {
     console.warn(`[hunter] usando copia de respaldo: ${e instanceof Error ? e.message : e}`);

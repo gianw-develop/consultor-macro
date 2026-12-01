@@ -3,10 +3,10 @@ import type { Point } from "./math";
 import type { Raw } from "./compute";
 import { RELEASES, parseFomc, type Releases } from "./agenda";
 
-export const FRED_SERIES = ["PCEPI", "PCEPILFE", "CPIAUCNS", "CPIAUCSL", "CORESTICKM159SFRBATL", "DGS2", "DGS10", "DFEDTARU", "T10Y2Y", "BAMLH0A0HYM2", "IC4WSA", "PERMIT", "UMCSENT", "NEWORDER", "A191RL1Q225SBEA", "GDPNOW", "PAYEMS", "UNRATE", "RSAFS"];
+export const FRED_SERIES = ["PCEPI", "PCEPILFE", "CPIAUCNS", "CPIAUCSL", "CORESTICKM159SFRBATL", "DGS2", "DGS10", "DFEDTARU", "T10Y2Y", "IC4WSA", "PERMIT", "UMCSENT", "NEWORDER", "M1REAL", "A191RL1Q225SBEA", "PAYEMS", "UNRATE", "RSAFS"];
 /** Si Yahoo no responde, estos índices salen de FRED (cierre oficial, con un día de retraso). */
 export const FRED_FALLBACK: Record<string, string> = { "^GSPC": "SP500", "^NDX": "NASDAQ100", "^DJI": "DJIA", "^VIX": "VIXCLS", "CL=F": "DCOILWTICO" };
-export const YAHOO_SERIES = ["XLY", "XLP", "XLI", "XLF", "XLK", "XLC", "XLB", "XLE", "XLRE", "XLV", "XLU", "^GSPC", "^NDX", "^DJI", "^SOX", "^VIX", "IWM", "SPY", "HG=F", "GC=F", "DX-Y.NYB", "CL=F", "QQQ", "DIA", "GLD"];
+export const YAHOO_SERIES = ["XLY", "XLP", "XLI", "XLF", "XLK", "XLC", "XLB", "XLE", "XLRE", "XLV", "XLU", "^GSPC", "^NDX", "^DJI", "^SOX", "^VIX", "SPY", "GC=F", "DX-Y.NYB", "CL=F", "QQQ", "DIA", "GLD"];
 
 // Accept-Language explícito: el servidor de la OCDE responde 500 al "*" que manda fetch por defecto.
 const HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; consultormacro/1.0)", Accept: "text/csv,application/json,*/*", "Accept-Language": "en" };
@@ -101,7 +101,7 @@ export function parseFredApi(json: string): Point[] {
 
 // Respaldo de precios cuando Yahoo no responde: ETF e índices de Nasdaq; VIX de CBOE.
 const NASDAQ: Record<string, [string, "etf" | "index"]> = {
-  ...Object.fromEntries(["XLY", "XLP", "XLI", "XLF", "XLK", "XLC", "XLB", "XLE", "XLRE", "XLV", "XLU", "IWM", "SPY", "QQQ", "DIA", "GLD"].map(t => [t, [t, "etf"] as [string, "etf"]])),
+  ...Object.fromEntries(["XLY", "XLP", "XLI", "XLF", "XLK", "XLC", "XLB", "XLE", "XLRE", "XLV", "XLU", "SPY", "QQQ", "DIA", "GLD"].map(t => [t, [t, "etf"] as [string, "etf"]])),
   "^NDX": ["NDX", "index"], "^SOX": ["SOX", "index"],
 };
 // Índices sin licencia en Nasdaq: se prolongan con su ETF, escalado en el último día común con la copia.
