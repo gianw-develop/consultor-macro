@@ -150,8 +150,14 @@ export function RadarView({ r }: { r: Reading }) {
             <h3>Mínimos y máximos de 1 año, por semana</h3>
             <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{INFO_HL}</dl></details>
             <Bars label="Barras semanales de nuevos máximos y mínimos" items={b.newhl.h.map((h, i) => ({ values: [h, -b.newhl.l[i]], colors: ["--bull", "--bear"], label: i % 4 === 0 ? b.newhl.d[i].slice(5) : "" }))} />
-            <p className="h-today">Última semana: <b className="mono">{b.newhl.h.at(-1)}</b> máximos y <b className="mono">{b.newhl.l.at(-1)}</b> mínimos. Si los mínimos pasan de 100, el daño se contagia.</p>
+            <p className="h-today">{(b.newhl.d.at(-1) ?? "") > b.asOf ? "Semana en curso" : "Última semana"}: <b className="mono">{b.newhl.h.at(-1)}</b> máximos y <b className="mono">{b.newhl.l.at(-1)}</b> mínimos.{b.cum ? ` Línea acumulada ${b.cum.above ? "por encima" : "por debajo"} de su media desde el ${shortDate(b.cum.since)}.` : ""} Si los mínimos pasan de 100, el daño se contagia.</p>
           </article>
+          {b.breaks && <article className={`h-card ${b.breaks.lows.length > b.breaks.highs.length ? "bear" : "bull"}`}>
+            <h3>Quién rompe máximos y mínimos de 1 año</h3>
+            <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{dl([["Qué mide", "Las empresas del S&P 500 que tocaron su precio más alto o más bajo de las últimas 52 semanas en las últimas 5 sesiones. Entre paréntesis, cuánto se han movido en esas 5 sesiones."], ["Cómo leerlo", "Si los máximos son de pocos sectores y los mínimos se extienden, la cuerda se rompe por dentro. «Dow» marca las que también están en el Dow Jones."]])}</dl></details>
+            <div className="h-val"><b>{b.breaks.highs.length} · {b.breaks.lows.length}</b><em>en máximos · en mínimos (últimas 5 sesiones)</em></div>
+            {([["Máximos", b.breaks.highs, "var(--bull)"], ["Mínimos", b.breaks.lows, "var(--bear)"]] as [string, [string, number, boolean][], string][]).map(([t, list, c]) => <p key={t} className="h-today"><b style={{ color: c }}>{t}:</b> {list.length ? <>{list.slice(0, 14).map(([sym, ch, dow], i) => <span key={sym} className="mono">{i ? ", " : ""}{sym}{dow ? " (Dow)" : ""} {fmt(ch, 1, { sign: true })}</span>)}{list.length > 14 ? ` y ${list.length - 14} más` : ""}.</> : "ninguna."}</p>)}
+          </article>}
           <article className={`h-card ${b.dow.points < 0 ? "bear" : "bull"}`}>
             <h3>Dow 30: quién explica el movimiento</h3>
             <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{INFO_DOW}</dl></details>

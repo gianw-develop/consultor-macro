@@ -27,6 +27,8 @@ export type Breadth = {
   impulses?: [string, string][];
   /** Línea acumulada de nuevos máximos − mínimos frente a su media de 50 (CUM High Low, M20). */
   cum?: { above: boolean; since: string; d: string[]; line: number[]; ma: number[] };
+  /** Quién toca su máximo o su mínimo de 1 año en las últimas 5 sesiones: [símbolo, % en 5 sesiones, es del Dow]. */
+  breaks?: { highs: [string, number, boolean][]; lows: [string, number, boolean][] };
 };
 export type CardTone = "bear" | "bull" | "warn" | "flat";
 export type FamilyTone = "red" | "mixed" | "green" | "neutral";
@@ -252,7 +254,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     p2: `Mientras el IPC siga por encima de su EMA de 10 meses (hoy ${fmt(cpiEma, 2, { unit: " %" })}), la fórmula de compra no arranca. Y mientras el PCE siga sobre su media (${fmt(pceEma, 2, { unit: " %" })}), la Fed no ayuda.`,
     p3: "Los dos indicadores clave son el CLI del G7 (hacia el día 9-12) y la media de 4 semanas de los subsidios (cada jueves). Si giran los dos, la lectura pasa de «posible» a «probable».",
     p4: partial && !total ? "La regla del −10 está a medias: si el otro ratio toca −10, sería la confirmación total: cerrar compras." : total ? "Confirmación total: cerrar compras y estudiar cortos amplios si la macro acompaña." : "La regla del −10 no está activa.",
-    p5: "Si las 493 aguantan, es una rotación lenta, como en 2000-2002. Si empiezan a soltar la cuerda (más mínimos, equiponderado a la baja) y el crédito empeora, se parecería a 2008.",
+    p5: "Si las 493 aguantan, es una rotación lenta, como en 2000-2002. Si empiezan a soltar la cuerda (más mínimos, el equiponderado a la baja y la línea de máximos − mínimos bajo su media), se parecería a 2008.",
     p6: `Primera señal técnica de cambio: que el S&P cierre por encima de su EMA 200 (${fmt(s200, 0)}) y después de su EMA 50 (${fmt(s50, 0)}).`,
     p7: "Nada de largos agresivos mientras el sesgo sea bajista; preferir value frente a growth; tamaño pequeño y salida definida. La decisión de entrar es tuya.",
   };

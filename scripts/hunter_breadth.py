@@ -67,6 +67,14 @@ def main():
     wk = pd.DataFrame({"h": hi, "l": lo}).resample("W-FRI").sum().tail(16)
     recent = pct.tail(63)
 
+    # Quién rompe su máximo o su mínimo de 1 año en la última semana (5 sesiones), con su cambio en esas 5 sesiones.
+    hi52 = sp.rolling(252, min_periods=200).max(); lo52 = sp.rolling(252, min_periods=200).min()
+    w5 = sp.tail(5)
+    brk_hi = [c for c in sp_cols if (w5[c] >= hi52[c].tail(5) * 0.9999).any()]
+    brk_lo = [c for c in sp_cols if (w5[c] <= lo52[c].tail(5) * 1.0001).any()]
+    ch5 = (sp.iloc[-1] / sp.iloc[-6] - 1) * 100
+    who = lambda cs, asc: [[c, round(float(ch5[c]), 1), c in DOW] for c in sorted(cs, key=lambda c: ch5[c], reverse=not asc)]
+
     # Impulso de amplitud (M11, M19): de una zona deprimida (≤22 %) a ≥90 % en ≤100 días.
     imp, lastlow = [], None
     for d, v in pct.items():
@@ -96,6 +104,7 @@ def main():
         "newhl": {"d": [i.strftime("%Y-%m-%d") for i in wk.index], "h": [int(v) for v in wk.h], "l": [int(v) for v in wk.l]},
         "pct50Daily": {"d": [i.strftime("%Y-%m-%d") for i in pct.tail(130).index], "v": [round(float(v), 1) for v in pct.tail(130)]},
         "impulses": imp[-5:],
+        "breaks": {"highs": who(brk_hi, False), "lows": who(brk_lo, True)},
         "cum": {"above": bool(side.iloc[-1]), "since": cum_since.strftime("%Y-%m-%d"), "d": [i.strftime("%Y-%m-%d") for i in cum.tail(130).index],
                 "line": [round(float(v)) for v in cum.tail(130)], "ma": [round(float(v)) for v in cma.tail(130)]},
     }
