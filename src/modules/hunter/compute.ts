@@ -65,8 +65,9 @@ export type Reading = {
 const TONE_COLOR: Record<CardTone, string> = { bear: "--bear", bull: "--bull", warn: "--warn", flat: "--flat" };
 const famTone = (t: CardTone): FamilyTone => t === "bear" ? "red" : t === "bull" ? "green" : t === "warn" ? "mixed" : "neutral";
 
-const SECTORS: [string, string][] = [["XLK", "Tecnología"], ["XLC", "Comunicaciones"], ["XLY", "Consumo discrecional"], ["XLF", "Financiero"], ["XLI", "Industrial"], ["XLB", "Materiales"], ["XLE", "Energía"], ["XLRE", "Inmobiliario"], ["XLP", "Consumo básico"], ["XLV", "Salud"], ["XLU", "Servicios públicos"]];
-const CYCLICAL = ["XLK", "XLY", "XLF", "XLC", "XLI", "XLB"], DEFENSIVE = ["XLP", "XLU", "XLV"];
+const SECTORS: [string, string][] = [["XLK", "Tecnología"], ["XLC", "Comunicaciones"], ["XLY", "Consumo discrecional (lujo)"], ["XLF", "Financiero"], ["XLI", "Industrial"], ["XLB", "Materiales"], ["XLE", "Energía"], ["XLRE", "Inmobiliario"], ["XLP", "Consumo básico"], ["XLV", "Salud"], ["XLU", "Electricidad y agua"]];
+// Clasificación del método: cíclicos XLK, XLC, XLF y XLY; defensivos XLU, XLP y XLV.
+const CYCLICAL = ["XLK", "XLC", "XLF", "XLY"], DEFENSIVE = ["XLU", "XLP", "XLV"];
 
 const month = (p?: string) => p ? new Date(p.slice(0, 7) + "-15T00:00:00Z").toLocaleDateString("es-ES", { month: "short", year: "numeric", timeZone: "UTC" }).replace(".", "") : "";
 const day = (p?: string) => p ? new Date(p + "T12:00:00Z").toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "") : "";
@@ -119,11 +120,11 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const xlyxlp = ratio(close("XLY"), close("XLP")), e50 = ema(xlyxlp, 50), e200 = ema(xlyxlp, 200);
   const rNow = last(xlyxlp)?.value ?? NaN, r50 = last(e50)?.value ?? NaN, r200 = last(e200)?.value ?? NaN;
   const r12 = change(xlyxlp, 252);
-  const wk = (a: string) => weekly(ratio(close(a), close("XLP"))), rocI = roc(wk("XLI"), 5), rocF = roc(wk("XLF"), 5);
+  const wk = (a: string) => weekly(ratio(close(a), close("XLP"))), rocI = roc(wk("XLY"), 5), rocF = roc(wk("XLF"), 5);
   const minI = Math.min(...tail(rocI, 8).map(p => p.value)), minF = Math.min(...tail(rocF, 8).map(p => p.value));
   const minIDate = tail(rocI, 8).find(p => p.value === minI)?.period;
   const total = (last(rocI)?.value ?? 0) <= -10 && (last(rocF)?.value ?? 0) <= -10, partial = minI <= -10 || minF <= -10;
-  const roc12 = roc(monthEnd(ratio(close("XLI"), close("XLP"))), 12), roc12Now = last(roc12)?.value ?? NaN;
+  const roc12 = roc(monthEnd(ratio(close("XLY"), close("XLP"))), 12), roc12Now = last(roc12)?.value ?? NaN;
   const r3 = (s: string) => change(close(s), 63) ?? 0, defAvg = DEFENSIVE.reduce((a, s) => a + r3(s), 0) / DEFENSIVE.length;
   const herd = CYCLICAL.filter(s => r3(s) > defAvg).length;
   const fromMax = (p: Point[]) => { const m = Math.max(...tail(p, 252).map(x => x.value)); return ((last(p)?.value ?? NaN) / m - 1) * 100; };
@@ -132,7 +133,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const secTrend = (k: number) => SECTORS.filter(([sym]) => { const m = monthEnd(close(sym)); const sm = sma(m, 10); const a = m[m.length - 1 - k], b = sm[sm.length - 1 - k]; return a && b && a.value > b.value; }).length;
   const secNow = secTrend(0), secHist = Array.from({ length: 12 }, (_, k) => secTrend(11 - k));
   const secLowIdx = secHist.findIndex(v => v <= 2), secImpulse = secLowIdx >= 0 && secHist.slice(secLowIdx + 1, secLowIdx + 7).some(v => v > 6);
-  let secNeg = 0; if (rNow < r50 && rNow < r200) secNeg++; if (roc12Now < 0) secNeg++; if (herd <= 2) secNeg++; if (total) secNeg += 2;
+  let secNeg = 0; if (rNow < r50 && rNow < r200) secNeg++; if (roc12Now < 0) secNeg++; if (herd <= 1) secNeg++; if (total) secNeg += 2;
   const sectorsTone: CardTone = secNeg >= 2 ? "bear" : rNow > r50 && rNow > r200 && roc12Now > 0 ? "bull" : "warn";
 
   // ── Precio ──────────────────────────────────────────────────
@@ -214,8 +215,8 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     ],
     p4: [
       { id: "xlyxlp", title: "XLY/XLP · cíclico frente a defensivo", now: fmt(rNow, 3), prev: `EMA 50 ${fmt(r50, 3)} · EMA 200 ${fmt(r200, 3)}`, tone: rNow < r50 && rNow < r200 ? "bear" : rNow > r50 && rNow > r200 ? "bull" : "warn", act: "Diario", today: rNow < r50 && rNow < r200 ? `Por debajo de sus dos medias: lidera lo defensivo. En 12 meses, ${fmt(r12, 1, { sign: true, unit: " %" })}.` : rNow > r50 && rNow > r200 ? "Sobre sus dos medias: el dinero vuelve al riesgo." : "Entre sus dos medias: transición.", info: INFO.xlyxlp, spark: [sp(weekly(xlyxlp).slice(-52), "--bear"), sp(weekly(e50).slice(-52), "--muted"), sp(weekly(e200).slice(-52), "--warn")] },
-      { id: "roc5", title: "Regla del −10 (ROC 5 semanal)", now: `XLI ${fmt(last(rocI)?.value, 1)}`, prev: `XLF ${fmt(last(rocF)?.value, 1)}`, tone: total ? "bear" : partial ? "warn" : "flat", act: "Semanal, al cierre del viernes", today: total ? "Los dos en −10: confirmación total. Cerrar compras." : partial ? `${minI <= -10 ? `XLI tocó ${fmt(minI, 1)}${minIDate ? ` el ${day(minIDate)}` : ""}` : `XLF tocó ${fmt(minF, 1)}`} (alerta parcial). ${minI <= -10 ? `XLF no pasó de ${fmt(minF, 1)}` : `XLI no pasó de ${fmt(minI, 1)}`}: sin confirmación total.` : "Ninguno cerca de −10.", info: INFO.roc5, spark: [sp(tail(rocI, 26), "--warn"), sp(tail(rocF, 26), "--muted")], ref: -10 },
-      { id: "roc12", title: "Ciclo industrial (XLI/XLP, 12 meses)", now: fmt(roc12Now, 1, { sign: true, unit: " %" }), prev: `antes ${fmt(last(roc12, 2)?.value, 1, { sign: true, unit: " %" })}`, tone: roc12Now < 0 ? "bear" : "bull", act: "Mensual, al cierre de mes", today: roc12Now < 0 ? "Negativo: los industriales llevan un año perdiendo frente a los defensivos." : "Positivo: el ciclo industrial acompaña.", info: INFO.roc12, spark: [sp(tail(roc12, 13), roc12Now < 0 ? "--bear" : "--bull")], ref: 0 },
+      { id: "roc5", title: "Regla del −10 (ROC 5 semanal)", now: `XLY ${fmt(last(rocI)?.value, 1)}`, prev: `XLF ${fmt(last(rocF)?.value, 1)}`, tone: total ? "bear" : partial ? "warn" : "flat", act: "Semanal, al cierre del viernes", today: total ? "Los dos en −10: confirmación total. Cerrar compras." : partial ? `${minI <= -10 ? `XLY tocó ${fmt(minI, 1)}${minIDate ? ` el ${day(minIDate)}` : ""}` : `XLF tocó ${fmt(minF, 1)}`} (alerta parcial). ${minI <= -10 ? `XLF no pasó de ${fmt(minF, 1)}` : `XLY no pasó de ${fmt(minI, 1)}`}: sin confirmación total.` : "Ninguno cerca de −10.", info: INFO.roc5, spark: [sp(tail(rocI, 26), "--warn"), sp(tail(rocF, 26), "--muted")], ref: -10 },
+      { id: "roc12", title: "Ciclo del consumo (XLY/XLP, 12 meses)", now: fmt(roc12Now, 1, { sign: true, unit: " %" }), prev: `antes ${fmt(last(roc12, 2)?.value, 1, { sign: true, unit: " %" })}`, tone: roc12Now < 0 ? "bear" : "bull", act: "Mensual, al cierre de mes", today: roc12Now < 0 ? "Negativo: el consumo de lujo lleva un año perdiendo frente al consumo básico." : "Positivo: el dinero vuelve al consumo de lujo.", info: INFO.roc12, spark: [sp(tail(roc12, 13), roc12Now < 0 ? "--bear" : "--bull")], ref: 0 },
       { id: "downdx", title: "Value frente a growth (Dow/Nasdaq)", now: `Dow ${fmt(dowFM, 1, { unit: " %" })}`, prev: `Nasdaq 100 ${fmt(ndxFM, 1, { unit: " %" })} desde máx.`, tone: dowFM > ndxFM + 2 ? "bear" : ndxFM > dowFM + 2 ? "bull" : "flat", act: "Diario", today: dowFM > ndxFM + 2 ? "Lidera el value: el dinero huye de las promesas de crecimiento hacia los negocios que ganan hoy." : ndxFM > dowFM + 2 ? "Lidera el Nasdaq: apetito por crecimiento." : "Sin liderazgo claro.", info: INFO.downdx, spark: [sp(weekly(ratio(close("^DJI"), close("^NDX"))).slice(-52), "--bear")] },
       { id: "secbreadth", title: "Amplitud sectorial (sectores en tendencia)", now: `${secNow} de ${SECTORS.length}`, prev: `hace 3 meses ${secHist[8]} · hace 6 meses ${secHist[5]}`, tone: secImpulse ? "bull" : secNow <= 2 ? "bear" : secNow > 6 ? "bull" : "flat", act: "Mensual, al cierre de mes", today: secImpulse ? "Impulso de amplitud sectorial: de 2 o menos a más de 6 sectores en tendencia (M18)." : secNow <= 2 ? "Casi ningún sector en tendencia: zona de la que salen los impulsos." : `${secNow > 6 ? "Participación amplia" : "Participación parcial"}. El impulso llega al pasar de 2 o menos a más de 6.`, info: INFO.secbreadth, spark: [{ v: secHist, c: "--flat" }] },
     ],
@@ -271,15 +272,15 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     ],
     buyFilter: { id: "b-filter", label: "Filtro: con la inflación subiendo y la Fed restrictiva, el impulso de amplitud se descarta (agosto de 2022)", ok: cpiAbove && cpiRising && (gap > 0 || (y2d3 ?? 0) > 0), detail: `IPC ${cpiRising ? "subiendo" : "bajando"} · 2 años ${fmt(gap * 100, 0, { sign: true })} pb frente a la Fed`, source: "M19" },
     buyBoost: [
-      { id: "b-xli", label: "XLI gana a XLP (ciclo industrial al alza)", ok: roc12Now > 0, detail: `ROC 12 meses de XLI/XLP ${fmt(roc12Now, 1, { sign: true, unit: " %" })}`, source: "M20 · M16" },
+      { id: "b-xly", label: "XLY gana a XLP (el dinero vuelve al consumo de lujo)", ok: roc12Now > 0, detail: `ROC 12 meses de XLY/XLP ${fmt(roc12Now, 1, { sign: true, unit: " %" })}`, source: "M20 · M16" },
       { id: "b-ema50", label: "El S&P recupera su EMA 50 diaria (confirmación tardía)", ok: sNow > s50, detail: `S&P ${fmt(sNow, 0)} · EMA 50 ${fmt(s50, 0)}`, source: "M20" },
     ],
     sell: [
       { id: "s-cli", label: "El CLI se debilita (G7 o EE. UU.)", ok: g7d < 0 || usd < 0, detail: `G7 ${fmt(g7d, 2, { sign: true })} · EE. UU. ${fmt(usd, 2, { sign: true })} en el último mes`, source: "M20 · M03" },
       { id: "s-cum", label: "Los máximos − mínimos acumulados se deterioran", ok: cum?.above === false, detail: cum ? `Línea ${cum.above ? "por encima" : "por debajo"} de su media desde el ${day(cum.since)}` : "Sin dato", source: "M20 · M18" },
-      { id: "s-xli", label: "XLI cede frente a XLP", ok: roc12Now < 0, detail: `ROC 12 meses de XLI/XLP ${fmt(roc12Now, 1, { sign: true, unit: " %" })}`, source: "M20 · M16" },
+      { id: "s-xly", label: "XLY cede frente a XLP", ok: roc12Now < 0, detail: `ROC 12 meses de XLY/XLP ${fmt(roc12Now, 1, { sign: true, unit: " %" })}`, source: "M20 · M16" },
     ],
-    confirm: { id: "s-10", label: "Confirmación total: XLI/XLP y XLF/XLP tocan −10 (ROC 5 semanal)", ok: total, detail: `XLI/XLP ${fmt(lastI, 1)} · XLF/XLP ${fmt(lastF, 1)}${partial && !total ? ` · alerta parcial: uno llegó a −10 en las últimas 8 semanas (XLI ${fmt(minI, 1)}, XLF ${fmt(minF, 1)})` : ""}. Casi −10 no cuenta.`, source: "M17 · M18" },
+    confirm: { id: "s-10", label: "Confirmación total: XLY/XLP y XLF/XLP tocan −10 (ROC 5 semanal)", ok: total, detail: `XLY/XLP ${fmt(lastI, 1)} · XLF/XLP ${fmt(lastF, 1)}${partial && !total ? ` · alerta parcial: uno llegó a −10 en las últimas 8 semanas (XLY ${fmt(minI, 1)}, XLF ${fmt(minF, 1)})` : ""}. Casi −10 no cuenta.`, source: "M17 · M18" },
   };
 
   const tk = (label: string, sym: string, digits: number, unit = "") => { const s = close(sym); return { label, value: `${fmt(last(s)?.value, digits)}${unit}`, change: change(s, 1) }; };
