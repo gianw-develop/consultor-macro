@@ -12,9 +12,22 @@ const backup = read("baseline.json"), breadth = read("breadth.json");
 const live = await fetchRaw(new Date(), backup);
 const raw = mergeRaw(live.raw, backup);
 const r = computeReading(raw, breadth, true), e = evolution(raw, breadth, r);
+// Alarmas: datos que no se han actualizado o fuentes que no responden. Salen arriba del resumen con «⚠».
+const alerts = [];
+const ny = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
+const nyDate = `${ny.getFullYear()}-${String(ny.getMonth() + 1).padStart(2, "0")}-${String(ny.getDate()).padStart(2, "0")}`;
+const closedToday = ny.getDay() >= 1 && ny.getDay() <= 5 && ny.getHours() * 60 + ny.getMinutes() >= 16 * 60 + 15;
+const lastSession = [...(raw.yahoo["^GSPC"] ?? [])].map(p => p.period).filter(d => closedToday ? d <= nyDate : d < nyDate).at(-1);
+if (lastSession && breadth.asOf < lastSession) alerts.push(`⚠ La amplitud (la cuerda) está al ${breadth.asOf} y la última sesión es del ${lastSession}: la actualización nocturna no se ha hecho.`);
+if (!live.via.some(v => v.startsWith("FRED"))) alerts.push("⚠ FRED (datos de la Fed) no responde: inflación, bonos y empleo salen de la copia.");
+if (!live.cliOk) alerts.push("⚠ La OCDE no responde: el CLI sale de la copia.");
+if (live.yahooOk + live.altOk < 15) alerts.push(`⚠ Solo llegan ${live.yahooOk + live.altOk} de 23 precios: el resto sale de la copia.`);
+if ((Date.now() - Date.parse(backup.fetchedAt)) / 36e5 > 80) alerts.push(`⚠ La copia de respaldo es del ${backup.fetchedAt.slice(0, 10)}: la actualización nocturna lleva días sin hacerse.`);
+
 const day = d => new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const line = c => `${c.effect === "bull" ? "+" : "−"} ${c.label}: ${c.from} → ${c.to}`;
 const out = [];
+if (alerts.length) out.push("ALERTAS", ...alerts, "");
 out.push(`RADAR CAZADOR · cierre del ${day(r.asOf)}`);
 out.push(`Veredicto: ${r.verdict.label}${r.verdict.sub ? ` (${r.verdict.sub})` : ""} · ${r.verdict.red} en contra, ${r.verdict.mixed} en alerta, ${r.verdict.green} a favor, ${r.verdict.neutral} neutral`);
 out.push(`Régimen: ${r.regime.name}${r.regime.toward ? `, desplazándose hacia ${r.regime.toward}` : ""}`);
