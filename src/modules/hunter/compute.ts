@@ -66,8 +66,10 @@ const TONE_COLOR: Record<CardTone, string> = { bear: "--bear", bull: "--bull", w
 const famTone = (t: CardTone): FamilyTone => t === "bear" ? "red" : t === "bull" ? "green" : t === "warn" ? "mixed" : "neutral";
 
 const SECTORS: [string, string][] = [["XLK", "Tecnología"], ["XLC", "Comunicaciones"], ["XLY", "Consumo discrecional (lujo)"], ["XLF", "Financiero"], ["XLI", "Industrial"], ["XLB", "Materiales"], ["XLE", "Energía"], ["XLRE", "Inmobiliario"], ["XLP", "Consumo básico"], ["XLV", "Salud"], ["XLU", "Electricidad y agua"]];
-// Clasificación del método: cíclicos XLK, XLC, XLF y XLY; defensivos XLU, XLP y XLV.
-const CYCLICAL = ["XLK", "XLC", "XLF", "XLY"], DEFENSIVE = ["XLU", "XLP", "XLV"];
+// Diapositivas de las M12 y M13: cíclicos XLK, XLC, XLF, XLY, XLI y XLB; defensivos XLU, XLP y XLV.
+// La rotación se lee con XLY/XLP (lujo frente a consumo básico): así aparece en las capturas de las M12, M15 y M17;
+// el «XLI» del audio es un error de transcripción (la «i griega» se oye como «i»).
+const CYCLICAL = ["XLK", "XLC", "XLF", "XLY", "XLI", "XLB"], DEFENSIVE = ["XLU", "XLP", "XLV"];
 
 const month = (p?: string) => p ? new Date(p.slice(0, 7) + "-15T00:00:00Z").toLocaleDateString("es-ES", { month: "short", year: "numeric", timeZone: "UTC" }).replace(".", "") : "";
 const day = (p?: string) => p ? new Date(p + "T12:00:00Z").toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "") : "";
@@ -133,7 +135,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const secTrend = (k: number) => SECTORS.filter(([sym]) => { const m = monthEnd(close(sym)); const sm = sma(m, 10); const a = m[m.length - 1 - k], b = sm[sm.length - 1 - k]; return a && b && a.value > b.value; }).length;
   const secNow = secTrend(0), secHist = Array.from({ length: 12 }, (_, k) => secTrend(11 - k));
   const secLowIdx = secHist.findIndex(v => v <= 2), secImpulse = secLowIdx >= 0 && secHist.slice(secLowIdx + 1, secLowIdx + 7).some(v => v > 6);
-  let secNeg = 0; if (rNow < r50 && rNow < r200) secNeg++; if (roc12Now < 0) secNeg++; if (herd <= 1) secNeg++; if (total) secNeg += 2;
+  let secNeg = 0; if (rNow < r50 && rNow < r200) secNeg++; if (roc12Now < 0) secNeg++; if (herd <= 2) secNeg++; if (total) secNeg += 2;
   const sectorsTone: CardTone = secNeg >= 2 ? "bear" : rNow > r50 && rNow > r200 && roc12Now > 0 ? "bull" : "warn";
 
   // ── Precio ──────────────────────────────────────────────────
