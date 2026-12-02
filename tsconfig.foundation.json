@@ -16,7 +16,8 @@
   },
   "exclude": [
     "src/modules/annienexus/live-macro.ts",
-    "src/modules/hunter/sources.ts"
+    "src/modules/hunter/sources.ts",
+    "src/shared/server/neon-auth.ts"
   ],
   "include": [
     "src/contracts/**/*.ts",

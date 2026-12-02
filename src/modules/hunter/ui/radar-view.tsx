@@ -134,6 +134,7 @@ export function RadarView({ r }: { r: Reading }) {
         <h3 className="muted" style={{ fontSize: 15 }}>Adelantados: avisan con meses de antelación</h3>
         <div className="h-row" data-balance="250">{r.cards.p3.map(c => <InfoCard key={c.id} c={c} />)}</div>
         <h3 className="muted" style={{ fontSize: 15 }}>Coincidentes: confirman lo que ya está pasando</h3>
+        <div className="h-row" data-balance="250">{r.cards.p3c.map(c => <InfoCard key={c.id} c={c} />)}</div>
         <div className="h-row h-mini" data-balance="150">{r.coincident.map(m => <div key={m.label}>{m.label}<span className="mono">{m.value}</span><span className="muted">{m.note}</span></div>)}</div>
       </Stop>
 

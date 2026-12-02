@@ -49,7 +49,8 @@ export type Reading = {
   verdict: { label: string; tone: CardTone; sub: string | null; red: number; mixed: number; green: number; neutral: number };
   sentences: string[];
   fed: { label: string; text: string };
-  cards: Record<"p2" | "p3" | "p4" | "p6", Card[]>;
+  /** p3c: coincidentes con tarjeta (empleo, M04). */
+  cards: Record<"p2" | "p3" | "p3c" | "p4" | "p6", Card[]>;
   formulas: Formulas;
   /** Qué ha cambiado en la última semana y línea de evidencia (se añade en sources.ts). */
   evolution?: Evolution;
@@ -114,7 +115,15 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const permit = toMonthly(F("PERMIT")), permitYoY = last(yoyMonthly(permit))?.value ?? NaN, permitM = change(permit, 1);
   const mich = toMonthly(F("UMCSENT")), michNow = last(mich)?.value ?? NaN;
   const capY = yoyMonthly(F("NEWORDER")), capNow = last(capY)?.value ?? NaN;
-  let negatives = 0; if (g20d < 0) negatives++; if (clUp >= 3 || clNow > clMin * 1.15) negatives++; if (permitYoY < -5) negatives++; if (michNow < 55) negatives++; if ((m1s ?? 0) < 0) negatives++;
+  // M04: el NFP es coincidente; se lee la forma de la serie (media de 3 meses) durante meses, junto al CLI.
+  const nfpM = toMonthly(F("PAYEMS"));
+  const nextMonth = (a: string, b: string) => { const [y, m] = a.split("-").map(Number); return b === `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`; };
+  const nfpCh: Point[] = nfpM.slice(1).flatMap((p, i) => nextMonth(nfpM[i].period, p.period) ? [{ period: p.period, value: (p.value - nfpM[i].value) * 1000 }] : []);
+  const nfp3: Point[] = nfpCh.slice(2).map((p, i) => ({ period: p.period, value: (p.value + nfpCh[i + 1].value + nfpCh[i].value) / 3 }));
+  const nfpNow = last(nfpCh)?.value ?? NaN, nfp3Now = last(nfp3)?.value ?? NaN;
+  let nfpFade = 0; for (let i = 1; i <= 6; i++) { const a = last(nfp3, i), b = last(nfp3, i + 1); if (a && b && a.value < b.value) nfpFade++; else break; }
+  const nfpTone: CardTone = nfp3Now < 0 ? "bear" : nfpFade >= 3 ? "warn" : "bull";
+  let negatives = 0; if (nfpTone !== "bull") negatives++; if (g20d < 0) negatives++; if (clUp >= 3 || clNow > clMin * 1.15) negatives++; if (permitYoY < -5) negatives++; if (michNow < 55) negatives++; if ((m1s ?? 0) < 0) negatives++;
   const growthTone: CardTone = g7d < 0 && negatives >= 2 ? "bear" : g7d > 0 && negatives <= 1 ? "bull" : "warn";
 
   // ── Sectores ────────────────────────────────────────────────
@@ -215,6 +224,9 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       { id: "m1", title: "M1 real · crecimiento en 6 meses", now: fmt(m1s, 1, { sign: true, unit: " %" }), prev: `antes ${fmt(m1sPrev, 1, { sign: true, unit: " %" })}`, tone: (m1s ?? 0) < 0 ? "bear" : (m1s ?? 0) < (m1sPrev ?? 0) ? "warn" : "bull", act: "Mensual", today: (m1s ?? 0) < 0 ? "Por debajo de 0: contracción del dinero disponible, la alerta de la M02." : (m1s ?? 0) < (m1sPrev ?? 0) ? "Positivo pero frenando: vigilar si se acerca a 0." : "La liquidez real crece: viento de cola para el riesgo.", info: INFO.m1, spark: [sp(tail(m1, 13), (m1s ?? 0) < 0 ? "--bear" : "--bull")] },
       { id: "curve", title: "Curva 10 años − 2 años", now: fmt(curveNow, 2, { sign: true }), prev: `hace 3 meses ${fmt(curve3, 2, { sign: true })}`, tone: curveNow <= 0 ? "bear" : curveNow < 0.5 ? "warn" : "bull", act: "Diario", today: curveNow <= 0 ? "Tocó 0: alerta estructural." : curveNow < curve3 ? "Aplanándose hacia 0. Tocar 0 es la alerta estructural." : "Se empina: lectura sana.", info: INFO.curve, spark: [sp(weekly(curve).slice(-26), "--warn")], ref: 0 },
     ],
+    p3c: [
+      { id: "nfp", title: "Empleo no agrícola (NFP) · confirma la fase", now: fmt(nfpNow, 0, { sign: true }), prev: `media de 3 meses ${fmt(nfp3Now, 0, { sign: true })}`, tone: nfpTone, act: `Mensual · ${nx("empleo de", "dato de " + month(last(nfpCh)?.period))}`, today: nfp3Now < 0 ? "Destrucción neta de empleo: confirma la desaceleración (M04)." : nfpFade >= 3 ? `La media de 3 meses lleva ${nfpFade} meses bajando: el empleo pierde impulso. ${g7d < 0 ? "Con el CLI del G7 cayendo, aumenta la evidencia de desaceleración." : "El CLI del G7 todavía sube: falta su confirmación."}` : `El empleo sigue creciendo y sostiene la expansión${nfpFade ? ", aunque la media de 3 meses baja" : ""}.`, info: INFO.nfp, spark: [sp(tail(nfpCh, 24), TONE_COLOR[nfpTone]), sp(tail(nfp3, 24), "--muted")], ref: 0 },
+    ],
     p4: [
       { id: "xlyxlp", title: "XLY/XLP · cíclico frente a defensivo", now: fmt(rNow, 3), prev: `EMA 50 ${fmt(r50, 3)} · EMA 200 ${fmt(r200, 3)}`, tone: rNow < r50 && rNow < r200 ? "bear" : rNow > r50 && rNow > r200 ? "bull" : "warn", act: "Diario", today: rNow < r50 && rNow < r200 ? `Por debajo de sus dos medias: lidera lo defensivo. En 12 meses, ${fmt(r12, 1, { sign: true, unit: " %" })}.` : rNow > r50 && rNow > r200 ? "Sobre sus dos medias: el dinero vuelve al riesgo." : "Entre sus dos medias: transición.", info: INFO.xlyxlp, spark: [sp(weekly(xlyxlp).slice(-52), "--bear"), sp(weekly(e50).slice(-52), "--muted"), sp(weekly(e200).slice(-52), "--warn")] },
       { id: "roc5", title: "Regla del −10 (ROC 5 semanal)", now: `XLY ${fmt(last(rocI)?.value, 1)}`, prev: `XLF ${fmt(last(rocF)?.value, 1)}`, tone: total ? "bear" : partial ? "warn" : "flat", act: "Semanal, al cierre del viernes", today: total ? "Los dos en −10: confirmación total. Cerrar compras." : partial ? `${minI <= -10 ? `XLY tocó ${fmt(minI, 1)}${minIDate ? ` el ${day(minIDate)}` : ""}` : `XLF tocó ${fmt(minF, 1)}`} (alerta parcial). ${minI <= -10 ? `XLF no pasó de ${fmt(minF, 1)}` : `XLY no pasó de ${fmt(minI, 1)}`}: sin confirmación total.` : "Ninguno cerca de −10.", info: INFO.roc5, spark: [sp(tail(rocI, 26), "--warn"), sp(tail(rocF, 26), "--muted")], ref: -10 },
@@ -231,12 +243,10 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     ],
   };
 
-  const gdp = F("A191RL1Q225SBEA"), nfp = toMonthly(F("PAYEMS")), unrate = toMonthly(F("UNRATE"));
-  const nfpD = nfp.slice(1).map((p, i) => ({ period: p.period, value: (p.value - nfp[i].value) }));
+  const gdp = F("A191RL1Q225SBEA"), unrate = toMonthly(F("UNRATE"));
   const retail = ratio(toMonthly(F("RSAFS")), toMonthly(F("CPIAUCSL")));
   const coincident = [
     { label: `PIB ${(() => { const p = last(gdp)?.period ?? ""; const q = Math.floor(Number(p.slice(5, 7)) / 3) + 1; return `${q}.º trim.`; })()}`, value: fmt(last(gdp)?.value, 1, { sign: true, unit: " %" }), note: `antes ${fmt(last(gdp, 2)?.value, 1, { sign: true, unit: " %" })}` },
-    { label: `Empleo ${month(last(nfpD)?.period)}`, value: fmt(last(nfpD)?.value ? (last(nfpD)!.value) * 1000 : NaN, 0, { sign: true }), note: `antes ${fmt((last(nfpD, 2)?.value ?? NaN) * 1000, 0, { sign: true })}` },
     { label: "Tasa de paro", value: fmt(last(unrate)?.value, 1, { unit: " %" }), note: `antes ${fmt(last(unrate, 2)?.value, 1, { unit: " %" })}` },
     { label: "Ventas reales", value: fmt(change(retail, 1), 1, { sign: true, unit: " %" }), note: `${month(last(retail)?.period)}, en el mes` },
   ];

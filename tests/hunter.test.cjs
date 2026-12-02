@@ -172,3 +172,11 @@ test('calculator conversions: QQQ 660 → US100 with the same-day official close
   const spot = 332.15 / gldOunces('2026-11-30');
   assert.ok(spot > 3615 && spot < 3635, `oro al contado ${spot}`); // el futuro de febrero cotizaba a 3.665,8
 });
+
+test('NFP (M04) is a coincident card read by its 3-month trend, with its own date in the agenda', () => {
+  const r = computeReading(baseline, breadth, true);
+  const c = r.cards.p3c.find(x => x.id === 'nfp');
+  assert.ok(c && /media de 3 meses/.test(c.prev));
+  assert.ok(!/jueves/.test(c.act) || /viernes/.test(c.act) || !/próximo/.test(c.act), c.act); // no debe apuntar a los subsidios
+  assert.ok(!r.coincident.some(x => x.label.startsWith('Empleo')));
+});
