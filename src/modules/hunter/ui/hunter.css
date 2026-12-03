@@ -130,3 +130,11 @@ textarea.h-input{resize:vertical}
 .h-chg li.pending:before{content:"?";color:var(--warn)}
 .h-chg li.cpi:before{content:"▲";color:var(--bear);font-size:10px}
 .h-chg li.cli:before{content:"◆";color:var(--amber);font-size:10px}
+/* Cuadrante: en pantallas anchas, gráfico a la izquierda y paneles a la derecha */
+.h-regime{display:grid;gap:14px}
+.h-regime-side{display:flex;flex-direction:column;gap:14px}
+.h-regime-side>.h-panel:last-child{flex:1}
+.h-regime .h-quad{max-width:none}
+@media(min-width:1000px){.h-regime{grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);align-items:stretch}}
+@media(max-width:999px){.h-regime .h-quad{max-width:620px}}
+.h-regime-side>.h-panel{align-content:start}
