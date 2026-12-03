@@ -1,12 +1,12 @@
 /** Tamaño de posición y riesgo por régimen. Puro: se prueba con node --test. */
-export type Regime = "Boom desinflacionario" | "Boom inflacionario" | "Estanflación" | "Recesión deflacionaria";
+export type Regime = "Boom desinflacionario" | "Boom inflacionario" | "Estanflación" | "Crisis deflacionaria";
 
 /** Riesgo máximo por operación (% del capital) y exposición máxima (veces el capital) en cada fase del ciclo. */
 export const REGIME_LIMITS: Record<Regime, { risk: number; leverage: number; note: string }> = {
   "Boom desinflacionario": { risk: 2, leverage: 3, note: "La fase de mayor exposición: crecimiento al alza sin inflación." },
   "Boom inflacionario": { risk: 1, leverage: 1.5, note: "Comprado con cuidado y sin apalancamiento agresivo." },
   "Estanflación": { risk: 0.5, leverage: 1, note: "Tomar beneficios y reducir largos." },
-  "Recesión deflacionaria": { risk: 0.5, leverage: 1, note: "Liquidez y esperar el suelo." },
+  "Crisis deflacionaria": { risk: 0.5, leverage: 1, note: "Liquidez y esperar el suelo." },
 };
 
 export type SizeInput = { capital: number; riskPct: number; entry: number; stop: number; target?: number; valuePerPoint: number; side: "long" | "short" };

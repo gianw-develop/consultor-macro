@@ -23,22 +23,30 @@ export function Sparkline({ series, refLine, label }: { series: Spark[]; refLine
   </svg>;
 }
 
-const monthLabel = (d: string) => d ? new Date(`${d.slice(0, 7)}-15T00:00:00Z`).toLocaleDateString("es-ES", { month: "short", year: "2-digit", timeZone: "UTC" }).replace(".", "") : "";
-
+/**
+ * Cuadrante de régimen con el reloj del ciclo en el centro: el carril recorre los cuatro cuadrantes en el orden
+ * de la M08 (sentido contrario a las agujas del reloj); el punto se sitúa por el ángulo de sus dos coordenadas
+ * y la aguja marca la fuerza de la señal (corta = régimen poco definido).
+ */
 export function Quadrant({ regime, compact = false }: { regime: Reading["regime"]; compact?: boolean }) {
-  const W = compact ? 300 : 520, H = compact ? 200 : 380, cx = W / 2, cy = H / 2, pad = compact ? 14 : 26;
+  const W = compact ? 300 : 560, H = compact ? 220 : 440, cx = W / 2, cy = H / 2;
   const t = regime.trail.length ? regime.trail : [{ d: "", x: regime.x, y: regime.y }];
-  const mx = Math.max(0.05, ...t.map(p => Math.abs(p.x))) * 1.6, my = Math.max(0.05, ...t.map(p => Math.abs(p.y))) * 1.4;
-  const X = (v: number) => cx + (W / 2 - pad) * v / mx, Y = (v: number) => cy - (H / 2 - pad) * v / my;
-  const fs = compact ? 10 : 14, sub = compact ? 0 : 11;
-  const zones: [number, number, string, string, string, string][] = [
-    [0, 0, "rgba(255,124,131,.10)", "Estanflación", "inflación ↑ · crecimiento ↓", "start"],
-    [cx, 0, "rgba(245,161,58,.13)", "Boom inflacionario", "crecimiento ↑ · inflación ↑", "end"],
-    [0, cy, "rgba(129,170,188,.08)", "Recesión deflacionaria", "crecimiento ↓ · inflación ↓", "start"],
-    [cx, cy, "rgba(86,219,160,.09)", "Boom desinflacionario", "crecimiento ↑ · inflación ↓", "end"],
+  const sx = Math.max(0.02, ...t.map(p => Math.abs(p.x))), sy = Math.max(0.02, ...t.map(p => Math.abs(p.y)));
+  const R = Math.min(W, H) * (compact ? 0.34 : 0.3), band = compact ? 10 : 16, weak = 0.25;
+  const ang = (p: { x: number; y: number }) => Math.atan2(p.y / sy, p.x / sx), mag = (p: { x: number; y: number }) => Math.min(1, Math.hypot(p.x / sx, p.y / sy));
+  const P = (a: number, r: number) => [cx + r * Math.cos(a), cy - r * Math.sin(a)] as const;
+  const arc = (r: number, a0: number, a1: number) => { const [x0, y0] = P(a0, r), [x1, y1] = P(a1, r); return `M${x0.toFixed(1)},${y0.toFixed(1)} A${r},${r} 0 0 0 ${x1.toFixed(1)},${y1.toFixed(1)}`; };
+  const deg = Math.PI / 180, fs = compact ? 10 : 14, sub = compact ? 0 : 11;
+  const zones: [number, number, string, string, string, string, string, number][] = [
+    [0, 0, "rgba(255,124,131,.10)", "Estanflación", "inflación ↑ · crecimiento ↓", "start", "#ff7c83", 90],
+    [cx, 0, "rgba(245,161,58,.13)", "Boom inflacionario", "crecimiento ↑ · inflación ↑", "end", "#f5a13a", 0],
+    [0, cy, "rgba(129,170,188,.08)", "Crisis deflacionaria", "crecimiento ↓ · inflación ↓", "start", "#81aabc", 180],
+    [cx, cy, "rgba(86,219,160,.09)", "Boom desinflacionario", "crecimiento ↑ · inflación ↓", "end", "#56dba0", 270],
   ];
-  const pts = t.map(p => [X(p.x), Y(p.y)] as const);
-  return <svg className="h-quad" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Cuadrante de régimen: ${regime.name}${regime.toward ? `, desplazándose hacia ${regime.toward}` : ""}`}>
+  const last = t[t.length - 1], la = ang(last), lm = mag(last), marks = new Set(regime.events.map(e => e.d));
+  const label = (d: string) => d ? new Date(`${d.slice(0, 7)}-15T00:00:00Z`).toLocaleDateString("es-ES", { month: "short", year: "2-digit", timeZone: "UTC" }).replace(".", "") : "";
+  return <svg className="h-quad" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Cuadrante de régimen: ${regime.name}${regime.pending ? `, posible cambio a ${regime.pending}` : ""}. Fuerza de la señal ${Math.round(lm * 100)} %`}>
+    <defs><marker id="qa" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--muted)" /></marker></defs>
     {zones.map(([x, y, f, l, s, a]) => {
       const ax = a === "start" ? x + 10 : x + cx - 10, top = y === 0, ay = top ? fs + 8 : y + cy - (sub ? 26 : 8);
       return <g key={l}><rect x={x} y={y} width={cx} height={cy} fill={f} />
@@ -47,14 +55,19 @@ export function Quadrant({ regime, compact = false }: { regime: Reading["regime"
     })}
     <line x1={0} x2={W} y1={cy} y2={cy} stroke="var(--line)" /><line x1={cx} x2={cx} y1={0} y2={H} stroke="var(--line)" />
     {!compact && <><text x={W - 8} y={cy + 15} textAnchor="end" fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">crecimiento →</text><text x={cx + 6} y={44} fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">↑ inflación</text></>}
-    <defs><marker id="qa" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--amber)" /></marker></defs>
-    {/* La estela avanza en el tiempo: cada tramo con su flecha, más tenue cuanto más antiguo. */}
-    {pts.slice(1).map((p, i) => { const a = pts[i], op = 0.3 + 0.7 * (i + 1) / Math.max(1, pts.length - 1); const mx2 = (a[0] + p[0]) / 2, my2 = (a[1] + p[1]) / 2; return <g key={i} opacity={op}>
-      <line x1={a[0]} y1={a[1]} x2={mx2} y2={my2} stroke="var(--amber)" strokeWidth={1.5} markerEnd={compact ? undefined : "url(#qa)"} />
-      <line x1={mx2} y1={my2} x2={p[0]} y2={p[1]} stroke="var(--amber)" strokeWidth={1.5} /></g>; })}
-    {pts.map((p, i) => { const L = i === pts.length - 1, shift = !compact && i > 0 && regime.shifts.some(s => s.d === t[i].d); const op = L ? 1 : 0.35 + 0.65 * i / Math.max(1, pts.length - 1);
-      return <g key={i} opacity={op}><circle cx={p[0]} cy={p[1]} r={L ? (compact ? 5 : 7) : (compact ? 2.2 : 3.5)} fill={L ? "var(--amber)" : "var(--bg)"} stroke="var(--amber)" strokeWidth={1.5} />
-      {(L || (i === 0 && !compact) || shift) && <text x={p[0] + 10} y={p[1] + 4} fontSize={11} fill="var(--text)" fontFamily="var(--font-mono)">{L ? "hoy " : ""}{monthLabel(t[i].d)}</text>}</g>; })}
+    {/* Carril del reloj: un arco por cuadrante, en el orden del ciclo */}
+    <circle cx={cx} cy={cy} r={R + band} fill="var(--bg)" opacity={0.55} />
+    {zones.map(([, , , l, , , col, a0]) => <path key={l} d={arc(R, (a0 + 2) * deg, (a0 + 88) * deg)} stroke={col} strokeWidth={band} fill="none" opacity={0.38} />)}
+    {!compact && [20, 110, 200, 290].map(a => <path key={a} d={arc(R - band - 6, a * deg, (a + 16) * deg)} stroke="var(--muted)" strokeWidth={1.2} fill="none" markerEnd="url(#qa)" />)}
+    <circle cx={cx} cy={cy} r={(R - band / 2) * weak} fill="none" stroke="var(--line)" strokeDasharray="3 4" />
+    {!compact && <text x={cx} y={cy + (R - band / 2) * weak + 13} textAnchor="middle" fontSize={9} fill="var(--muted)" fontFamily="var(--font-mono)">señal débil</text>}
+    {/* Aguja: dirección y fuerza de la señal de hoy */}
+    {(() => { const [x, y] = P(la, (R - band / 2) * Math.max(0.08, lm)); return <g><line x1={cx} y1={cy} x2={x} y2={y} stroke="var(--amber)" strokeWidth={compact ? 2 : 2.5} strokeLinecap="round" /><circle cx={cx} cy={cy} r={3} fill="var(--amber)" /></g>; })()}
+    {/* Estela sobre el carril: más tenue cuanto más antigua; fechas en los meses importantes */}
+    {t.map((p, i) => { const L = i === t.length - 1, [x, y] = P(ang(p), R), op = L ? 1 : 0.3 + 0.6 * i / Math.max(1, t.length - 1);
+      const show = !compact && (L || marks.has(p.d)), right = Math.cos(ang(p)) >= 0;
+      return <g key={p.d || i} opacity={op}><circle cx={x} cy={y} r={L ? (compact ? 6 : 8) : (compact ? 2.5 : 4)} fill={L ? "var(--amber)" : "var(--bg)"} stroke="var(--amber)" strokeWidth={1.5} />
+        {show && <text x={x + (right ? 12 : -12)} y={y + 4} textAnchor={right ? "start" : "end"} fontSize={11} fill="var(--text)" fontFamily="var(--font-mono)">{L ? "hoy " : ""}{label(p.d)}</text>}</g>; })}
   </svg>;
 }
 

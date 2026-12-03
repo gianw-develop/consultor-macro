@@ -40,7 +40,7 @@ test('the backup snapshot produces a complete reading with seven families', () =
   const r = computeReading(baseline, breadth, false);
   assert.equal(r.families.length, 7);
   assert.equal(r.verdict.red + r.verdict.mixed + r.verdict.green + r.verdict.neutral, 7);
-  assert.ok(['Boom inflacionario', 'Boom desinflacionario', 'Estanflación', 'Recesión deflacionaria'].includes(r.regime.name));
+  assert.ok(['Boom inflacionario', 'Boom desinflacionario', 'Estanflación', 'Crisis deflacionaria'].includes(r.regime.name));
   assert.equal(r.sentences.length, 3);
   for (const k of Object.keys(r.cards)) for (const c of r.cards[k]) { assert.ok(c.now && c.now !== 'NaN', `${c.id} sin valor`); assert.ok(c.info.length > 0); }
 });
@@ -183,8 +183,21 @@ test('NFP (M04) is a coincident card read by its 3-month trend, with its own dat
 
 test('regime quadrant (M08): next step of the cycle and quadrant changes flagged as forward or backward', () => {
   const r = computeReading(baseline, breadth, true);
-  const CYCLE = ['Boom desinflacionario', 'Boom inflacionario', 'Estanflación', 'Recesión deflacionaria'];
+  const CYCLE = ['Boom desinflacionario', 'Boom inflacionario', 'Estanflación', 'Crisis deflacionaria'];
   assert.equal(r.regime.next.name, CYCLE[(CYCLE.indexOf(r.regime.name) + 1) % 4]);
   assert.ok(r.regime.next.condition && r.regime.next.now);
   for (const s of r.regime.shifts) assert.equal(s.forward, CYCLE[(CYCLE.indexOf(s.from) + 1) % 4] === s.to);
+});
+
+test('quadrant changes need 2 consecutive months (M20) and the fourth regime is called «Crisis deflacionaria» (M08)', () => {
+  const r = computeReading(baseline, breadth, true);
+  assert.ok(!JSON.stringify(r.regime).includes('Recesión'));
+  for (const s of r.regime.shifts) {
+    const i = r.regime.trail.findIndex(p => p.d === s.d);
+    if (i >= 0 && i + 1 < r.regime.trail.length) {
+      const q = p => p.x >= 0 ? (p.y >= 0 ? 'Boom inflacionario' : 'Boom desinflacionario') : (p.y >= 0 ? 'Estanflación' : 'Crisis deflacionaria');
+      assert.equal(q(r.regime.trail[i]), s.to); assert.equal(q(r.regime.trail[i + 1]), s.to);
+    }
+  }
+  assert.ok(r.regime.events.every((e, i, a) => i === 0 || a[i - 1].d >= e.d));
 });
