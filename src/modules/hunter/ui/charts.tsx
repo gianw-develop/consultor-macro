@@ -38,10 +38,10 @@ export function Quadrant({ regime, compact = false }: { regime: Reading["regime"
   const arc = (r: number, a0: number, a1: number) => { const [x0, y0] = P(a0, r), [x1, y1] = P(a1, r); return `M${x0.toFixed(1)},${y0.toFixed(1)} A${r},${r} 0 0 0 ${x1.toFixed(1)},${y1.toFixed(1)}`; };
   const deg = Math.PI / 180, fs = compact ? 10 : 14, sub = compact ? 0 : 11;
   const zones: [number, number, string, string, string, string, string, number][] = [
-    [0, 0, "rgba(255,124,131,.16)", "Estanflación", "inflación ↑ · crecimiento ↓", "start", "#ff7c83", 90],
-    [cx, 0, "rgba(245,161,58,.19)", "Boom inflacionario", "crecimiento ↑ · inflación ↑", "end", "#f5a13a", 0],
-    [0, cy, "rgba(129,170,188,.14)", "Crisis deflacionaria", "crecimiento ↓ · inflación ↓", "start", "#81aabc", 180],
-    [cx, cy, "rgba(86,219,160,.15)", "Boom desinflacionario", "crecimiento ↑ · inflación ↓", "end", "#56dba0", 270],
+    [0, 0, "rgba(255,124,131,.24)", "Estanflación", "inflación ↑ · crecimiento ↓", "start", "#ff7c83", 90],
+    [cx, 0, "rgba(245,161,58,.27)", "Boom inflacionario", "crecimiento ↑ · inflación ↑", "end", "#f5a13a", 0],
+    [0, cy, "rgba(129,170,188,.22)", "Crisis deflacionaria", "crecimiento ↓ · inflación ↓", "start", "#81aabc", 180],
+    [cx, cy, "rgba(86,219,160,.23)", "Boom desinflacionario", "crecimiento ↑ · inflación ↓", "end", "#56dba0", 270],
   ];
   const last = t[t.length - 1], la = ang(last), lm = mag(last), marks = new Set(regime.events.map(e => e.d));
   const label = (d: string) => d ? new Date(`${d.slice(0, 7)}-15T00:00:00Z`).toLocaleDateString("es-ES", { month: "short", year: "2-digit", timeZone: "UTC" }).replace(".", "") : "";
