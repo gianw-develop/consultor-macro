@@ -125,3 +125,5 @@ textarea.h-input{resize:vertical}
 .h-steps li b{font-weight:500;font-size:14px;display:block}
 .h-steps li small{font-size:12px;color:var(--muted);display:block;margin-top:2px}
 .h-steps.alert{border-color:rgba(255,99,99,.45)}
+.h-chg li.fwd:before{content:"→";color:var(--muted)}
+.h-chg li.back:before{content:"↺";color:var(--warn)}

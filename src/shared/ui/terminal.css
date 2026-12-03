@@ -71,3 +71,10 @@
 @media(max-width:600px){.terminal-theme .app-header{padding-top:calc(env(safe-area-inset-top,0px) + 8px);padding-left:calc(env(safe-area-inset-left,0px) + 12px);padding-right:calc(env(safe-area-inset-right,0px) + 12px)}}
 body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:#07090b;z-index:60;pointer-events:none}
 .main-content{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 12px)}
+/* App del iPhone (pantalla de inicio): algunas versiones de iOS dan 0 en la zona segura;
+   se reservan al menos 60 px para la hora y la isla dinámica. */
+@media (display-mode: standalone) and (max-width:600px){
+ .terminal-theme .app-header{padding-top:calc(max(env(safe-area-inset-top,0px),60px) + 8px)}
+ body::before{height:max(env(safe-area-inset-top,0px),60px)}
+ .hunter-sub{top:max(env(safe-area-inset-top,0px),60px)!important}
+}

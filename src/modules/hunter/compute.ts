@@ -44,7 +44,13 @@ export type Reading = {
   feed?: "live" | "partial" | "backup";
   /** Fuentes que respondieron en la última descarga. */
   via?: string[];
-  regime: { name: string; toward: string | null; body: FamilyTone; x: number; y: number; trail: { d: string; x: number; y: number }[] };
+  regime: {
+    name: string; toward: string | null; body: FamilyTone; x: number; y: number; trail: { d: string; x: number; y: number }[];
+    /** Siguiente paso del orden de la M08 y qué tiene que pasar para darlo. */
+    next: { name: string; condition: string; now: string };
+    /** Cambios de cuadrante en la estela: forward = sigue el orden del ciclo; si no, retroceso o salto. */
+    shifts: { d: string; from: string; to: string; forward: boolean }[];
+  };
   families: Family[];
   verdict: { label: string; tone: CardTone; sub: string | null; red: number; mixed: number; green: number; neutral: number };
   sentences: string[];
@@ -189,6 +195,17 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const name = regimeName(cur.x, cur.y);
   const dx = cur.x - prevT.x, dy = cur.y - prevT.y;
   const toward = Math.abs(dx) + Math.abs(dy) < 0.05 ? null : regimeName(cur.x + dx * 3, cur.y + dy * 3) === name ? null : regimeName(cur.x + dx * 3, cur.y + dy * 3);
+  // M08: boom desinflacionario → boom inflacionario → estanflación → recesión deflacionaria → nuevo boom desinflacionario.
+  const CYCLE = ["Boom desinflacionario", "Boom inflacionario", "Estanflación", "Recesión deflacionaria"];
+  const nextName = CYCLE[(CYCLE.indexOf(name) + 1) % 4];
+  const g7m = delta(g7, 1) ?? 0;
+  const NEXT: Record<string, [string, string]> = {
+    "Boom inflacionario": ["el CLI del G7 empieza a caer (y con él el PIB) mientras la inflación sigue alta", `CLI del G7 ${g7m >= 0 ? "todavía sube" : "ya cae"} (${fmt(g7m, 2, { sign: true })} en el mes) · IPC ${fmt(cpiNow, 2, { unit: " %" })}, ${cpiAbove ? "sobre" : "bajo"} su EMA 10`],
+    "Estanflación": ["la inflación baja de su EMA 10 con el crecimiento todavía débil", `IPC ${fmt(cpiNow, 2, { unit: " %" })} frente a su EMA 10 ${fmt(cpiEma, 2, { unit: " %" })} · CLI del G7 ${fmt(g7m, 2, { sign: true })} en el mes`],
+    "Recesión deflacionaria": ["el CLI del G7 vuelve a subir con la inflación contenida", `CLI del G7 ${fmt(g7m, 2, { sign: true })} en el mes · IPC ${cpiAbove ? "sobre" : "bajo"} su EMA 10`],
+    "Boom desinflacionario": ["la inflación vuelve a subir sobre su EMA 10 con el crecimiento fuerte", `IPC ${fmt(cpiNow, 2, { unit: " %" })} frente a su EMA 10 ${fmt(cpiEma, 2, { unit: " %" })} · CLI del G7 ${fmt(g7m, 2, { sign: true })}`],
+  };
+  const shifts = trail.slice(1).flatMap((p, i) => { const a = regimeName(trail[i].x, trail[i].y), b = regimeName(p.x, p.y); return a === b ? [] : [{ d: p.d, from: a, to: b, forward: CYCLE[(CYCLE.indexOf(a) + 1) % 4] === b }]; });
   const body: FamilyTone = name === "Boom desinflacionario" ? "green" : name === "Recesión deflacionaria" ? "red" : name === "Estanflación" ? "red" : "mixed";
 
   // ── Frases ──────────────────────────────────────────────────
@@ -302,7 +319,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
 
   return {
     asOf, fetchedAt: raw.fetchedAt, live, ticker,
-    regime: { name, toward, body, x: cur.x, y: cur.y, trail },
+    regime: { name, toward, body, x: cur.x, y: cur.y, trail, next: { name: nextName, condition: NEXT[name][0], now: NEXT[name][1] }, shifts },
     families, verdict: { ...verdict, red, mixed, green, neutral }, sentences: [s1, s2, s3],
     fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, sectors, breadth,
     agenda, answers, takes,

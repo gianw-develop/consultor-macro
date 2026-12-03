@@ -122,7 +122,15 @@ export function RadarView({ r }: { r: Reading }) {
           <h3 style={{ fontSize: 15 }}>Cuadrante de régimen, últimos 12 meses</h3>
           <details className="h-info"><summary aria-label="Qué es el cuadrante de régimen">i</summary><dl className="x">{REGIME_INFO}</dl></details>
           <Quadrant regime={r.regime} />
-          <p className="muted" style={{ fontSize: 13 }}>● hoy ({r.regime.trail.at(-1)?.d}) · ○ meses anteriores</p>
+          <p className="muted" style={{ fontSize: 13 }}>● hoy ({r.regime.trail.at(-1)?.d}) · ○ meses anteriores, más tenues cuanto más antiguos · las flechas marcan el paso del tiempo</p>
+        </div>
+        <div className="h-row" data-balance="280">
+          <div className="h-panel"><h3 style={{ fontSize: 15 }}>Siguiente paso del ciclo: {r.regime.next.name}</h3>
+            <p style={{ fontSize: 14 }}>Qué tiene que pasar: {r.regime.next.condition}.</p>
+            <p className="muted" style={{ fontSize: 13 }}>Hoy: {r.regime.next.now}.</p>
+            <p className="muted" style={{ fontSize: 12 }}>Orden habitual (M08): boom desinflacionario → boom inflacionario → estanflación → recesión deflacionaria → nuevo boom. Se cumple casi siempre, pero un choque (pandemia, guerra, energía) puede hacer que retroceda o se salte una etapa.</p></div>
+          <div className="h-panel"><h3 style={{ fontSize: 15 }}>Cambios de cuadrante en 12 meses</h3>
+            {r.regime.shifts.length ? <ul className="h-chg">{r.regime.shifts.map(s => <li key={s.d} className={s.forward ? "fwd" : "back"}><b>{s.d}</b> <span className="muted">{s.from} → {s.to} · {s.forward ? "sigue el orden del ciclo" : "retroceso o salto: lo provocó un dato que cambió de dirección"}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>Ninguno: el punto no ha cambiado de cuadrante.</p>}</div>
         </div>
       </Stop>
 

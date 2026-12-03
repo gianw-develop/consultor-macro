@@ -23,6 +23,8 @@ export function Sparkline({ series, refLine, label }: { series: Spark[]; refLine
   </svg>;
 }
 
+const monthLabel = (d: string) => d ? new Date(`${d.slice(0, 7)}-15T00:00:00Z`).toLocaleDateString("es-ES", { month: "short", year: "2-digit", timeZone: "UTC" }).replace(".", "") : "";
+
 export function Quadrant({ regime, compact = false }: { regime: Reading["regime"]; compact?: boolean }) {
   const W = compact ? 300 : 520, H = compact ? 200 : 380, cx = W / 2, cy = H / 2, pad = compact ? 14 : 26;
   const t = regime.trail.length ? regime.trail : [{ d: "", x: regime.x, y: regime.y }];
@@ -45,9 +47,14 @@ export function Quadrant({ regime, compact = false }: { regime: Reading["regime"
     })}
     <line x1={0} x2={W} y1={cy} y2={cy} stroke="var(--line)" /><line x1={cx} x2={cx} y1={0} y2={H} stroke="var(--line)" />
     {!compact && <><text x={W - 8} y={cy + 15} textAnchor="end" fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">crecimiento →</text><text x={cx + 6} y={44} fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">↑ inflación</text></>}
-    <polyline fill="none" stroke="var(--amber)" strokeWidth={1.5} strokeDasharray="4 3" points={pts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")} />
-    {pts.map((p, i) => { const L = i === pts.length - 1; return <g key={i}><circle cx={p[0]} cy={p[1]} r={L ? (compact ? 5 : 7) : (compact ? 2.2 : 3.5)} fill={L ? "var(--amber)" : "var(--bg)"} stroke="var(--amber)" strokeWidth={1.5} />
-      {(L || (i === 0 && !compact)) && <text x={p[0] + 10} y={p[1] + 4} fontSize={11} fill="var(--text)" fontFamily="var(--font-mono)">{L ? "hoy " : ""}{t[i].d}</text>}</g>; })}
+    <defs><marker id="qa" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--amber)" /></marker></defs>
+    {/* La estela avanza en el tiempo: cada tramo con su flecha, más tenue cuanto más antiguo. */}
+    {pts.slice(1).map((p, i) => { const a = pts[i], op = 0.3 + 0.7 * (i + 1) / Math.max(1, pts.length - 1); const mx2 = (a[0] + p[0]) / 2, my2 = (a[1] + p[1]) / 2; return <g key={i} opacity={op}>
+      <line x1={a[0]} y1={a[1]} x2={mx2} y2={my2} stroke="var(--amber)" strokeWidth={1.5} markerEnd={compact ? undefined : "url(#qa)"} />
+      <line x1={mx2} y1={my2} x2={p[0]} y2={p[1]} stroke="var(--amber)" strokeWidth={1.5} /></g>; })}
+    {pts.map((p, i) => { const L = i === pts.length - 1, shift = !compact && i > 0 && regime.shifts.some(s => s.d === t[i].d); const op = L ? 1 : 0.35 + 0.65 * i / Math.max(1, pts.length - 1);
+      return <g key={i} opacity={op}><circle cx={p[0]} cy={p[1]} r={L ? (compact ? 5 : 7) : (compact ? 2.2 : 3.5)} fill={L ? "var(--amber)" : "var(--bg)"} stroke="var(--amber)" strokeWidth={1.5} />
+      {(L || (i === 0 && !compact) || shift) && <text x={p[0] + 10} y={p[1] + 4} fontSize={11} fill="var(--text)" fontFamily="var(--font-mono)">{L ? "hoy " : ""}{monthLabel(t[i].d)}</text>}</g>; })}
   </svg>;
 }
 

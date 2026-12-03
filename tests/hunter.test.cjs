@@ -180,3 +180,11 @@ test('NFP (M04) is a coincident card read by its 3-month trend, with its own dat
   assert.ok(!/jueves/.test(c.act) || /viernes/.test(c.act) || !/próximo/.test(c.act), c.act); // no debe apuntar a los subsidios
   assert.ok(!r.coincident.some(x => x.label.startsWith('Empleo')));
 });
+
+test('regime quadrant (M08): next step of the cycle and quadrant changes flagged as forward or backward', () => {
+  const r = computeReading(baseline, breadth, true);
+  const CYCLE = ['Boom desinflacionario', 'Boom inflacionario', 'Estanflación', 'Recesión deflacionaria'];
+  assert.equal(r.regime.next.name, CYCLE[(CYCLE.indexOf(r.regime.name) + 1) % 4]);
+  assert.ok(r.regime.next.condition && r.regime.next.now);
+  for (const s of r.regime.shifts) assert.equal(s.forward, CYCLE[(CYCLE.indexOf(s.from) + 1) % 4] === s.to);
+});
