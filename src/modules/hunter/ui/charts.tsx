@@ -54,7 +54,7 @@ export function Quadrant({ regime, compact = false }: { regime: Reading["regime"
         {sub > 0 && <text x={ax} y={ay + 15} textAnchor={a as "start" | "end"} fill="var(--muted)" fontSize={sub}>{s}</text>}</g>;
     })}
     <line x1={0} x2={W} y1={cy} y2={cy} stroke="var(--line)" /><line x1={cx} x2={cx} y1={0} y2={H} stroke="var(--line)" />
-    {!compact && <><text x={W - 8} y={cy + 15} textAnchor="end" fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">crecimiento →</text><text x={cx + 6} y={44} fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">↑ inflación</text></>}
+    {!compact && <><text x={W - 8} y={cy + 32} textAnchor="end" fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">crecimiento →</text><text x={cx + 6} y={44} fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">↑ inflación</text></>}
     {/* Carril del reloj: un arco por cuadrante, en el orden del ciclo */}
     <circle cx={cx} cy={cy} r={R + band} fill="var(--bg)" opacity={0.55} />
     {zones.map(([, , , l, , , col, a0]) => <path key={l} d={arc(R, (a0 + 2) * deg, (a0 + 88) * deg)} stroke={col} strokeWidth={band} fill="none" opacity={0.38} />)}
@@ -63,11 +63,24 @@ export function Quadrant({ regime, compact = false }: { regime: Reading["regime"
     {!compact && <text x={cx} y={cy + (R - band / 2) * weak + 13} textAnchor="middle" fontSize={9} fill="var(--muted)" fontFamily="var(--font-mono)">señal débil</text>}
     {/* Aguja: dirección y fuerza de la señal de hoy */}
     {(() => { const [x, y] = P(la, (R - band / 2) * Math.max(0.08, lm)); return <g><line x1={cx} y1={cy} x2={x} y2={y} stroke="var(--amber)" strokeWidth={compact ? 2 : 2.5} strokeLinecap="round" /><circle cx={cx} cy={cy} r={3} fill="var(--amber)" /></g>; })()}
-    {/* Estela sobre el carril: más tenue cuanto más antigua; fechas en los meses importantes */}
+    {/* Estela sobre el carril: más tenue cuanto más antigua */}
     {t.map((p, i) => { const L = i === t.length - 1, [x, y] = P(ang(p), R), op = L ? 1 : 0.3 + 0.6 * i / Math.max(1, t.length - 1);
-      const show = !compact && (L || marks.has(p.d)), right = Math.cos(ang(p)) >= 0;
-      return <g key={p.d || i} opacity={op}><circle cx={x} cy={y} r={L ? (compact ? 6 : 8) : (compact ? 2.5 : 4)} fill={L ? "var(--amber)" : "var(--bg)"} stroke="var(--amber)" strokeWidth={1.5} />
-        {show && <text x={x + (right ? 12 : -12)} y={y + 4} textAnchor={right ? "start" : "end"} fontSize={11} fill="var(--text)" fontFamily="var(--font-mono)">{L ? "hoy " : ""}{label(p.d)}</text>}</g>; })}
+      return <circle key={p.d || i} cx={x} cy={y} r={L ? (compact ? 6 : 8) : (compact ? 2.5 : 4)} fill={L ? "var(--amber)" : "var(--bg)"} stroke="var(--amber)" strokeWidth={1.5} opacity={op} />; })}
+    {/* Fechas importantes fuera del carril, con su línea guía y separadas para que no se pisen */}
+    {!compact && (() => {
+      const RL = R + band + 22, gap = 17;
+      const items = t.map((p, i) => ({ p, i, a: ang(p), L: i === t.length - 1 })).filter(o => o.L || marks.has(o.p.d))
+        .map(o => ({ ...o, right: Math.cos(o.a) >= 0, x: cx + RL * Math.cos(o.a), y: cy - RL * Math.sin(o.a) }));
+      for (const side of [true, false]) {
+        const s = items.filter(o => o.right === side).sort((a, b) => a.y - b.y);
+        for (let k = 1; k < s.length; k++) if (s[k].y - s[k - 1].y < gap) s[k].y = s[k - 1].y + gap;
+      }
+      return items.map(o => { const [px, py] = P(o.a, R + band / 2 + 2), tx = o.x + (o.right ? 6 : -6);
+        return <g key={o.p.d}>
+          <polyline points={`${px.toFixed(1)},${py.toFixed(1)} ${o.x.toFixed(1)},${o.y.toFixed(1)} ${(o.x + (o.right ? 3 : -3)).toFixed(1)},${o.y.toFixed(1)}`} fill="none" stroke={o.L ? "var(--amber)" : "var(--muted)"} strokeWidth={1} opacity={o.L ? 0.9 : 0.6} />
+          <text x={tx} y={o.y + 4} textAnchor={o.right ? "start" : "end"} fontSize={o.L ? 12 : 11} fontWeight={o.L ? 600 : 400} fill={o.L ? "var(--amber)" : "var(--muted)"} fontFamily="var(--font-mono)">{o.L ? `hoy · ${label(o.p.d)}` : label(o.p.d)}</text>
+        </g>; });
+    })()}
   </svg>;
 }
 
