@@ -64,7 +64,9 @@ def main():
     pct = (((sp > sma) & valid).sum(axis=1) / valid.sum(axis=1).where(valid.sum(axis=1) > 400) * 100).dropna()
     hi = (sp >= sp.rolling(252, min_periods=200).max()).sum(axis=1)
     lo = (sp <= sp.rolling(252, min_periods=200).min()).sum(axis=1)
-    wk = pd.DataFrame({"h": hi, "l": lo}).resample("W-FRI").sum().tail(16)
+    # Por semana: empresas distintas que tocan su máximo (o mínimo) de 52 semanas al menos un día de esa semana.
+    hib = sp >= sp.rolling(252, min_periods=200).max(); lob = sp <= sp.rolling(252, min_periods=200).min()
+    wk = pd.DataFrame({"h": hib.resample("W-FRI").max().sum(axis=1), "l": lob.resample("W-FRI").max().sum(axis=1)}).tail(16)
     recent = pct.tail(63)
 
     # Quién rompe su máximo o su mínimo de 1 año en la última semana (5 sesiones), con su cambio en esas 5 sesiones.
