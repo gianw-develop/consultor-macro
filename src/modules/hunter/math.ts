@@ -27,10 +27,20 @@ export const toMonthly = (points: Point[]): Point[] => {
   return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([period, value]) => ({ period, value }));
 };
 
-/** Variación interanual alineada por fecha: si falta el mes de hace un año (p. ej. oct-2025), no se inventa. */
+/**
+ * Variación interanual alineada por fecha. Si falta el mes base de hace un año (p. ej. el IPC de oct-2025, que no se
+ * publicó por el cierre del Gobierno de EE. UU.) y existen el mes anterior y el siguiente, la base se estima con su
+ * media geométrica. Un mes que falta nunca aparece como dato propio.
+ */
 export function yoyMonthly(points: Point[]): Point[] {
   const m = toMonthly(points); const map = new Map(m.map(p => [p.period, p.value]));
-  return m.flatMap(p => { const base = map.get(addMonths(p.period, -12)); return base ? [{ period: p.period, value: (p.value / base - 1) * 100 }] : []; });
+  const baseOf = (period: string) => {
+    const b = addMonths(period, -12), v = map.get(b);
+    if (v) return v;
+    const before = map.get(addMonths(b, -1)), after = map.get(addMonths(b, 1));
+    return before && after ? Math.sqrt(before * after) : undefined;
+  };
+  return m.flatMap(p => { const base = baseOf(p.period); return base ? [{ period: p.period, value: (p.value / base - 1) * 100 }] : []; });
 }
 
 /** Último cierre de cada semana (viernes o último día hábil). */

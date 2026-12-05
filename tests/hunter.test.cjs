@@ -12,11 +12,12 @@ test('EMA uses the TradingView formula (adjust=false)', () => {
   assert.equal(e[1].value, 15);
 });
 
-test('year-on-year never bridges a missing month (October 2025 had no CPI)', () => {
+test('year-on-year: a missing base month (October 2025 had no CPI) is estimated from its neighbours, never shown as data', () => {
   const pts = [{ period: '2025-09-01', value: 100 }, { period: '2025-11-01', value: 101 }, { period: '2026-09-01', value: 104 }, { period: '2026-10-01', value: 105 }];
   const y = yoyMonthly(pts);
-  assert.deepEqual(y.map(p => p.period), ['2026-09']);
+  assert.deepEqual(y.map(p => p.period), ['2026-09', '2026-10']);
   assert.ok(Math.abs(y[0].value - 4) < 1e-9);
+  assert.ok(Math.abs(y[1].value - (105 / Math.sqrt(100 * 101) - 1) * 100) < 1e-9);
 });
 
 test('weekly keeps the last close of each week and roc measures % change', () => {

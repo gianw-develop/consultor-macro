@@ -78,7 +78,7 @@ export function Quadrant({ regime, compact = false }: { regime: Reading["regime"
       return items.map(o => { const [px, py] = P(o.a, R + band / 2 + 2), tx = o.x + (o.right ? 6 : -6);
         return <g key={o.p.d}>
           <polyline points={`${px.toFixed(1)},${py.toFixed(1)} ${o.x.toFixed(1)},${o.y.toFixed(1)} ${(o.x + (o.right ? 3 : -3)).toFixed(1)},${o.y.toFixed(1)}`} fill="none" stroke={o.L ? "var(--amber)" : "var(--muted)"} strokeWidth={1} opacity={o.L ? 0.9 : 0.6} />
-          <text x={tx} y={o.y + 4} textAnchor={o.right ? "start" : "end"} fontSize={o.L ? 12 : 11} fontWeight={o.L ? 600 : 400} fill={o.L ? "var(--amber)" : "var(--muted)"} fontFamily="var(--font-mono)">{o.L ? `hoy · ${label(o.p.d)}` : label(o.p.d)}</text>
+          <text x={tx} y={o.y + 4} textAnchor={o.right ? "start" : "end"} fontSize={o.L ? 12 : 11} fontWeight={o.L ? 600 : 400} fill={o.L ? "var(--amber)" : "var(--muted)"} fontFamily="var(--font-mono)">{o.L ? `último dato · ${label(o.p.d)}` : label(o.p.d)}</text>
         </g>; });
     })()}
   </svg>;

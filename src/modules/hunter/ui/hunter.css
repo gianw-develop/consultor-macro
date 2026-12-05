@@ -142,3 +142,10 @@ textarea.h-input{resize:vertical}
 .h-heat.h-top{min-width:0;width:100%;table-layout:auto}.h-heat.h-top td.c,.h-heat.h-top th{text-align:right;white-space:nowrap}.h-heat.h-top th:first-child,.h-heat.h-top td:first-child{text-align:left}
 .h-heat.h-top th,.h-heat.h-top td{padding:6px 5px;font-size:12px;letter-spacing:0}
 .h-plain{margin:4px 0 10px;padding-left:18px;display:grid;gap:4px;font-size:14px}.h-plain li{line-height:1.45}
+.h-bars{display:grid;gap:5px;margin:4px 0}
+.h-bars small{font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-top:6px}
+.h-bar{display:grid;grid-template-columns:58px 1fr 44px;gap:8px;align-items:center;font-size:13px}
+.h-bar>span{height:9px;background:rgba(255,255,255,.05);border-radius:5px;overflow:hidden}
+.h-bar>span>i{display:block;height:100%;border-radius:5px}
+.h-bar em{font-style:normal;text-align:right}
+.h-tag{font-size:10px;margin-left:6px;padding:1px 5px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font-family:var(--font-mono)}
