@@ -248,7 +248,7 @@ export function RadarView({ r }: { r: Reading }) {
         <div className="h-panel"><h3 style={{ fontSize: 15 }}>Qué cambiaría la lectura</h3>
           <p><span className="h-pill bear">Hacia bajista confirmada</span></p>
           <ul className="h-plain">
-            <li><b>Regla del −10 (M17):</b> los dos ratios cíclicos pierden a la vez un 10 % frente a consumo básico en 5 semanas: financiero (XLF/XLP) y el segundo ratio ({r.cards.p4.find(c => c.id === "roc5")?.now.split(" ")[0] ?? "XLY"}/XLP). Hoy: {r.cards.p4.find(c => c.id === "roc5")?.now} · {r.cards.p4.find(c => c.id === "roc5")?.prev}.</li>
+            <li><b>Regla del −10 (M17):</b> los dos ratios cíclicos pierden a la vez un 10 % frente a consumo básico en 5 semanas: financiero (XLF/XLP) y lujo (XLY/XLP). Hoy: {r.cards.p4.find(c => c.id === "roc5")?.now} · {r.cards.p4.find(c => c.id === "roc5")?.prev.split(" · ")[0]}.</li>
             <li><b>Curva de bonos:</b> el 10 años menos el 2 años llega a 0 (alerta estructural, M07).</li>
             <li><b>CLI del G7</b> empieza a caer (la señal de más peso).</li>
             <li><b>Subsidios por desempleo:</b> la media de 4 semanas sube 3 semanas seguidas.</li>

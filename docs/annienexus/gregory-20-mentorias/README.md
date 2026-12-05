@@ -15,3 +15,5 @@ el error de la transcripción automática, que confundió XLY con XLI»), captur
 diapositiva de la masterclass con las EMA 50 y 200 del ratio. El tablero usa XLY/XLP en la rotación diaria, el
 ROC 12 mensual, la regla del −10 (junto a XLF/XLP) y las fórmulas de la M20.
 Cíclicos según las diapositivas de las M12 y M13: XLK, XLC, XLF, XLY, XLI y XLB. Defensivos: XLU, XLP y XLV.
+Confirmado por el usuario el 05-12-2026: en la M17 el «XLI/XLP» también es un error de transcripción; la regla del
+−10 es ROC 5 semanal de XLY/XLP y de XLF/XLP (los dos en −10 = confirmación total; uno solo = alerta parcial).
