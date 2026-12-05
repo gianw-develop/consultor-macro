@@ -28,6 +28,39 @@ def yahoo(sym, rng="2y"):
     return sym, None
 
 
+# Segunda clase de acciones de la misma empresa: su tamaño se cuenta una sola vez, en la clase principal.
+SECOND_CLASS = {"GOOG", "FOX", "NWS"}
+
+
+def shares_outstanding(syms):
+    """Acciones en circulación por empresa: informes anuales (10-K) del dataset público; si falta, Yahoo."""
+    out = {}
+    try:
+        fin = pd.read_csv(io.StringIO(urllib.request.urlopen(urllib.request.Request(
+            "https://raw.githubusercontent.com/datasets/s-and-p-500-companies-financials/main/data/constituents-financials.csv", headers=H), timeout=30).read().decode()))
+        for _, r in fin.iterrows():
+            v = pd.to_numeric(r.get("Diluted Shares"), errors="coerce")
+            if v and v > 0:
+                out[str(r["Symbol"]).replace(".", "-")] = float(v)
+    except Exception as e:
+        print(f"AVISO: sin dataset de acciones ({e})", file=sys.stderr)
+
+    def yahoo_shares(sym):
+        try:
+            u = f"https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{urllib.parse.quote(sym)}?type=quarterlyBasicAverageShares&period1=1600000000&period2=2000000000"
+            r = json.load(urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=20))["timeseries"]["result"][0]
+            vals = [x["reportedValue"]["raw"] for x in r.get("quarterlyBasicAverageShares", []) if x]
+            return sym, float(vals[-1]) if vals else None
+        except Exception:
+            return sym, None
+    missing = [s for s in syms if s not in out]
+    with cf.ThreadPoolExecutor(6) as ex:
+        for s, v in ex.map(yahoo_shares, missing):
+            if v:
+                out[s] = v
+    return out
+
+
 def main():
     cons = pd.read_csv(io.StringIO(urllib.request.urlopen(urllib.request.Request(
         "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv", headers=H), timeout=30).read().decode()))
@@ -75,7 +108,7 @@ def main():
     brk_hi = [c for c in sp_cols if (w5[c] >= hi52[c].tail(5) * 0.9999).any()]
     brk_lo = [c for c in sp_cols if (w5[c] <= lo52[c].tail(5) * 1.0001).any()]
     ch5 = (sp.iloc[-1] / sp.iloc[-6] - 1) * 100
-    who = lambda cs, asc: [[c, round(float(ch5[c]), 1), c in DOW] for c in sorted(cs, key=lambda c: ch5[c], reverse=not asc)]
+    who = lambda cs, asc: [[c, round(float(ch5[c]), 1), c in DOW] for c in sorted(cs, key=lambda c: ch5[c], reverse=not asc)]  # se reordena por peso más abajo
 
     # Impulso de amplitud (M11, M19): de una zona deprimida (≤22 %) a ≥90 % en ≤100 días.
     imp, lastlow = [], None
@@ -92,6 +125,40 @@ def main():
     flips = side.diff().fillna(0) != 0
     cum_since = side.index[flips][-1] if flips.any() else side.index[0]
 
+    # ── Ponderado por tamaño (capitalización = precio × acciones) ──────────────
+    shares = shares_outstanding(sp_cols)
+    wcols = [c for c in sp_cols if c in shares and c not in SECOND_CLASS]
+    cap = sp[wcols].mul(pd.Series({c: shares[c] for c in wcols}), axis=1)
+    capw = cap.iloc[-1] / cap.iloc[-1].sum() * 100            # peso hoy, en % del índice
+    spx_peak = float(spx.loc[peak]); spx_last = float(spx.iloc[-1])
+
+    def push(start):
+        """Puntos del S&P que aporta cada empresa desde `start` (peso al inicio × su variación)."""
+        c0 = cap.loc[:start].iloc[-1]
+        w0 = c0 / c0.sum()
+        r = sp[wcols].iloc[-1] / sp[wcols].loc[:start].iloc[-1] - 1
+        pts = (w0 * r * float(spx.loc[:start].iloc[-1])).dropna().sort_values()
+        move = float(spx_last - float(spx.loc[:start].iloc[-1]))
+        row = lambda c: [c, round(float(pts[c])), round(float(capw.get(c, 0)), 2), round(float(r[c] * 100), 1)]
+        return {"from": pd.Timestamp(spx.loc[:start].index[-1]).strftime("%Y-%m-%d"), "move": round(move),
+                "down": [row(c) for c in pts.index[:6] if pts[c] < 0], "up": [row(c) for c in pts.index[::-1][:6] if pts[c] > 0]}
+
+    month_start = sp.index[-22] if len(sp) > 22 else sp.index[0]
+    sma50 = sp[wcols].rolling(50).mean().iloc[-1]
+    below = [c for c in wcols if sp[c].iloc[-1] < sma50[c]]
+    hi52w = sp[wcols].rolling(252, min_periods=200).max().iloc[-1]; lo52w = sp[wcols].rolling(252, min_periods=200).min().iloc[-1]
+    top10 = capw.sort_values(ascending=False).index[:10]
+    weighted = {
+        "since": push(peak), "month": push(month_start),
+        "belowN": round(len(below) / len(wcols) * 100, 1), "belowW": round(float(capw[below].sum()), 1),
+        "belowTop": [[c, round(float(capw[c]), 2), round(float((sp[c].iloc[-1] / sma50[c] - 1) * 100), 1)] for c in capw[below].sort_values(ascending=False).index[:8]],
+        "highsW": round(float(capw[[c for c in brk_hi if c in capw.index]].sum()), 1),
+        "lowsW": round(float(capw[[c for c in brk_lo if c in capw.index]].sum()), 1),
+        "top": [[c, round(float(capw[c]), 2), round(float((sp[c].iloc[-1] / hi52w[c] - 1) * 100), 1), bool(sp[c].iloc[-1] < sma50[c]),
+                 round(float((sp[c].iloc[-1] / lo52w[c] - 1) * 100), 1), round(float((sp[c].iloc[-1] / sp[c].loc[:peak].iloc[-1] - 1) * 100), 1)] for c in top10],
+        "covered": len(wcols),
+    }
+
     out = {
         "asOf": last.strftime("%Y-%m-%d"), "peak": peak.strftime("%Y-%m-%d"),
         "m7": round(float(pk[M7].mean()), 2), "rest": round(float(pk[rest].mean()), 2),
@@ -106,7 +173,8 @@ def main():
         "newhl": {"d": [i.strftime("%Y-%m-%d") for i in wk.index], "h": [int(v) for v in wk.h], "l": [int(v) for v in wk.l]},
         "pct50Daily": {"d": [i.strftime("%Y-%m-%d") for i in pct.tail(130).index], "v": [round(float(v), 1) for v in pct.tail(130)]},
         "impulses": imp[-5:],
-        "breaks": {"highs": who(brk_hi, False), "lows": who(brk_lo, True)},
+        "breaks": {k: sorted([x + [round(float(capw.get(x[0], 0)), 2)] for x in who(v, k == "lows")], key=lambda x: -x[3]) for k, v in (("highs", brk_hi), ("lows", brk_lo))},
+        "weighted": weighted,
         "cum": {"above": bool(side.iloc[-1]), "since": cum_since.strftime("%Y-%m-%d"), "d": [i.strftime("%Y-%m-%d") for i in cum.tail(130).index],
                 "line": [round(float(v)) for v in cum.tail(130)], "ma": [round(float(v)) for v in cma.tail(130)]},
     }

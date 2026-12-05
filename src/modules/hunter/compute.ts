@@ -27,8 +27,19 @@ export type Breadth = {
   impulses?: [string, string][];
   /** Línea acumulada de nuevos máximos − mínimos frente a su media de 50 (CUM High Low, M20). */
   cum?: { above: boolean; since: string; d: string[]; line: number[]; ma: number[] };
-  /** Quién toca su máximo o su mínimo de 1 año en las últimas 5 sesiones: [símbolo, % en 5 sesiones, es del Dow]. */
-  breaks?: { highs: [string, number, boolean][]; lows: [string, number, boolean][] };
+  /** Quién toca su máximo o su mínimo de 1 año en las últimas 5 sesiones: [símbolo, % en 5 sesiones, es del Dow, peso en el S&P %]. */
+  breaks?: { highs: [string, number, boolean, number?][]; lows: [string, number, boolean, number?][] };
+  /** Amplitud ponderada por tamaño (capitalización) sobre el S&P 500. */
+  weighted?: {
+    /** Quién empuja el índice: [símbolo, puntos del S&P, peso %, variación %]. */
+    since: { from: string; move: number; down: [string, number, number, number][]; up: [string, number, number, number][] };
+    month: { from: string; move: number; down: [string, number, number, number][]; up: [string, number, number, number][] };
+    belowN: number; belowW: number; belowTop: [string, number, number][];
+    highsW: number; lowsW: number;
+    /** Las 10 que más pesan: [símbolo, peso %, % desde su máximo de 1 año, bajo su media de 50, % sobre su mínimo de 1 año, % desde el techo del S&P]. */
+    top: [string, number, number, boolean, number, number][];
+    covered: number;
+  };
 };
 export type CardTone = "bear" | "bull" | "warn" | "flat";
 export type FamilyTone = "red" | "mixed" | "green" | "neutral";
@@ -65,7 +76,7 @@ export type Reading = {
   /** Qué ha cambiado en la última semana y línea de evidencia (se añade en sources.ts). */
   evolution?: Evolution;
   coincident: { label: string; value: string; note: string }[];
-  sectors: { sym: string; name: string; m1: number; m3: number; peak: number }[];
+  sectors: { sym: string; name: string; m1: number; m3: number; peak: number; kind: "cyclical" | "defensive" | null }[];
   breadth: Breadth;
   agenda: AgendaItem[];
   answers: Record<string, { pill: string; tone: CardTone; text: string }>;
@@ -167,7 +178,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   // ── Amplitud y sentimiento ──────────────────────────────────
   const lowsNow = last(breadth.newhl.l) ?? 0;
   const cumUp = breadth.cum ? breadth.cum.above : null;
-  const breadthTone: CardTone = breadth.pct50 < 30 || lowsNow > 100 || (cumUp === false && breadth.pct50 < 45) ? "bear" : breadth.pct50 >= 55 && lowsNow < 30 && breadth.rest > 0 && cumUp !== false ? "bull" : breadth.pct50 >= 45 ? "flat" : "warn";
+  const breadthTone: CardTone = breadth.pct50 < 30 || lowsNow > 100 || (cumUp === false && breadth.pct50 < 45) ? "bear" : breadth.pct50 >= 55 && lowsNow < 30 && breadth.ew > 0 && cumUp !== false ? "bull" : breadth.pct50 >= 45 ? "flat" : "warn";
   const impulse = breadth.impulses?.at(-1), impulseRecent = !!impulse && (Date.parse(today) - Date.parse(impulse[1])) / 864e5 <= 365;
   const vix = close("^VIX"), vixNow = last(vix)?.value ?? NaN, vixMax = Math.max(...tail(vix, 22).map(p => p.value));
   const sentTone: CardTone = vixNow > 30 ? "warn" : "flat";
@@ -179,7 +190,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     { id: "bonds", name: "Bonos y Fed", tone: famTone(bondsTone), note: gap > 0.25 ? "descuenta subidas" : gap < -0.25 ? "descuenta bajadas" : "sin presión clara", section: "p2" },
     { id: "sectors", name: "Sectores", tone: famTone(sectorsTone), note: sectorsTone === "bear" ? "lidera lo defensivo" : sectorsTone === "bull" ? "lideran los cíclicos" : "rotación mixta", section: "p4" },
     { id: "price", name: "Precio", tone: famTone(priceTone), note: sNow < s200 ? "bajo EMA 50 y 200" : sNow < s50 ? "bajo EMA 50" : "sobre sus medias", section: "p6" },
-    { id: "breadth", name: "Amplitud", tone: famTone(breadthTone), note: cumUp === false ? "máximos − mínimos se deterioran" : breadth.rest > 0 && breadth.m7 < 0 ? "las 493 aguantan" : breadthTone === "bear" ? "se rompe por dentro" : "participación media", section: "p5" },
+    { id: "breadth", name: "Amplitud", tone: famTone(breadthTone), note: cumUp === false ? "máximos − mínimos se deterioran" : breadth.ew > 0 && breadth.spx < 0 ? "la mayoría aguanta; caen los grandes" : breadthTone === "bear" ? "se rompe por dentro" : "participación media", section: "p5" },
     { id: "sentiment", name: "Sentimiento", tone: famTone(sentTone), note: vixNow > 30 ? "miedo alto" : vixMax > 30 ? "miedo sin capitulación" : "sin miedo extremo", section: "p6" },
   ];
   const count = (t: FamilyTone) => families.filter(f => f.tone === t).length;
@@ -231,7 +242,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   // ── Frases ──────────────────────────────────────────────────
   const fedLine = gap > 0.25 ? "el mercado espera más subidas de tipos" : gap < -0.25 ? "el mercado espera bajadas de tipos" : "el mercado no espera grandes cambios de la Fed";
   const s1 = `${name === "Boom inflacionario" ? "La economía de EE. UU. sigue creciendo, pero la inflación está por encima de su tendencia" : name === "Boom desinflacionario" ? "La economía crece y la inflación baja: el mejor entorno para la bolsa" : name === "Estanflación" ? "La inflación sigue alta mientras el crecimiento se frena" : "La economía y la inflación se enfrían a la vez"}, y ${fedLine}.`;
-  const s2 = sectorsTone === "bear" ? `El mercado lo descuenta: el dinero se refugia en lo defensivo${breadth.m7 < 0 && breadth.rest > 0 ? " y caen los gigantes, aunque el resto del mercado aguanta" : ""}${priceTone === "bear" ? "; el S&P sigue por debajo de sus medias" : ""}.`
+  const s2 = sectorsTone === "bear" ? `El mercado lo descuenta: el dinero se refugia en lo defensivo${breadth.spx < 0 && breadth.ew > 0 ? " y caen los gigantes, aunque el resto del mercado aguanta" : ""}${priceTone === "bear" ? "; el S&P sigue por debajo de sus medias" : ""}.`
     : sectorsTone === "bull" ? "El dinero apuesta por la economía: lideran los sectores cíclicos." : "Los sectores no muestran todavía una dirección clara.";
   const s3 = verdict.label === "Sesgo bajista" ? `Sesgo bajista, todavía sin confirmar: ${growthRed ? "falta la confirmación del precio" : "faltan que el CLI del G7 gire a la baja y que los subsidios por desempleo suban"}.`
     : verdict.label === "Sesgo alcista" ? "Sesgo alcista, todavía sin confirmar: falta que el crecimiento y la amplitud lo acompañen."
@@ -289,14 +300,19 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   ];
 
   const peak = spxMaxDate ?? asOf;
-  const sectors = SECTORS.map(([sym, nm]) => { const s = close(sym), p = at(s, peak)?.value; return { sym, name: nm, m1: change(s, 21) ?? 0, m3: change(s, 63) ?? 0, peak: p ? ((last(s)?.value ?? p) / p - 1) * 100 : 0 }; }).sort((a, b) => b.m3 - a.m3);
+  const sectors = SECTORS.map(([sym, nm]) => { const s = close(sym), p = at(s, peak)?.value; return { sym, name: nm, kind: CYCLICAL.includes(sym) ? "cyclical" as const : DEFENSIVE.includes(sym) ? "defensive" as const : null, m1: change(s, 21) ?? 0, m3: change(s, 63) ?? 0, peak: p ? ((last(s)?.value ?? p) / p - 1) * 100 : 0 }; }).sort((a, b) => b.m3 - a.m3);
 
   const answers: Reading["answers"] = {
     p1: { pill: name, tone: body === "green" ? "bull" : body === "red" ? "bear" : "warn", text: toward ? `desplazándose hacia ${toward}` : "estable en su cuadrante" },
     p2: { pill: gap > 0.25 ? "Subir tipos" : gap < -0.25 ? "Bajar tipos" : "Esperar", tone: gap > 0.25 ? "bear" : gap < -0.25 ? "bull" : "flat", text: `El PCE está ${pceAbove ? "por encima" : "por debajo"} de su media de 10 meses y el bono a 2 años cotiza ${fmt(Math.abs(gap) * 100, 0)} puntos básicos ${gap >= 0 ? "por encima" : "por debajo"} del tipo de la Fed.` },
     p3: { pill: growthTone === "bull" ? "Sí" : growthTone === "bear" ? "No" : "Sí, todavía", tone: growthTone, text: growthTone === "warn" ? "Los datos del presente están bien, pero los adelantados empiezan a girar." : growthTone === "bull" ? "Adelantados y datos del presente acompañan." : "El CLI del G7 gira y los adelantados confirman el deterioro." },
     p4: { pill: sectorsTone === "bear" ? "A lo defensivo y al value" : sectorsTone === "bull" ? "A los cíclicos" : "Sin dirección clara", tone: sectorsTone, text: sectorsTone === "bear" ? "Cuando el dinero se refugia, la tendencia suele ser bajista." : sectorsTone === "bull" ? "Cuando lideran los cíclicos, el mercado apuesta por la economía." : "La rotación todavía no decide." },
-    p5: { pill: breadth.m7 < 0 && breadth.rest > 0 ? "Los gigantes soltaron la cuerda" : breadthTone === "bear" ? "El mercado se rompe por dentro" : "Participación normal", tone: breadthTone === "bull" ? "warn" : breadthTone, text: `Desde el techo del ${day(breadth.peak)}, las Magníficas 7 ${fmt(breadth.m7, 1, { sign: true, unit: " %" })} de media y las otras 493 ${fmt(breadth.rest, 1, { sign: true, unit: " %" })}.` },
+    p5: (() => {
+      const w = breadth.weighted, mv = w?.since.move ?? 0, heavy = w ? w.since.down.slice(0, 3).reduce((a, x) => a + x[1], 0) : 0;
+      const concentrated = !!w && mv < 0 && heavy / mv >= 0.5 && breadth.ew > 0;
+      return { pill: concentrated ? "Los grandes arrastran el índice" : breadthTone === "bear" ? "El mercado se rompe por dentro" : "Participación normal", tone: breadthTone === "bull" ? "warn" : breadthTone,
+        text: w ? `Desde el techo del ${day(breadth.peak)}, el S&P ${fmt(mv, 0, { sign: true })} puntos: ${w.since.down.slice(0, 3).map(x => `${x[0]} ${fmt(x[1], 0, { sign: true })}`).join(", ")}${mv < 0 ? ` (${fmt(heavy / mv * 100, 0)} % de la caída)` : ""}. El S&P equiponderado, donde todas pesan igual, ${fmt(breadth.ew, 1, { sign: true, unit: " %" })}.` : `Desde el techo del ${day(breadth.peak)}, el S&P equiponderado ${fmt(breadth.ew, 1, { sign: true, unit: " %" })}.` };
+    })(),
     p6: { pill: priceTone === "bear" ? ((sWeek ?? 0) > 1 ? "Rebote por debajo de las medias" : "Por debajo de las medias") : priceTone === "warn" ? "Bajo la EMA 50" : "Sobre sus medias", tone: priceTone, text: `El S&P ${fmt(sWeek, 1, { sign: true, unit: " %" })} esta semana; ${sNow < s200 ? "sigue por debajo de su EMA 50 y de su EMA 200" : sNow < s50 ? "por debajo de su EMA 50" : "por encima de sus dos medias"}.` },
   };
   const takes: Reading["takes"] = {
@@ -304,7 +320,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     p2: `Mientras el IPC siga por encima de su EMA de 10 meses (hoy ${fmt(cpiEma, 2, { unit: " %" })}), la fórmula de compra no arranca. Y mientras el PCE siga sobre su media (${fmt(pceEma, 2, { unit: " %" })}), la Fed no ayuda.`,
     p3: "Los dos indicadores clave son el CLI del G7 (hacia el día 9-12) y la media de 4 semanas de los subsidios (cada jueves). Si giran los dos, la lectura pasa de «posible» a «probable».",
     p4: partial && !total ? "La regla del −10 está a medias: si el otro ratio toca −10, sería la confirmación total: cerrar compras." : total ? "Confirmación total: cerrar compras y estudiar cortos amplios si la macro acompaña." : "La regla del −10 no está activa.",
-    p5: "Si las 493 aguantan, es una rotación lenta, como en 2000-2002. Si empiezan a soltar la cuerda (más mínimos, el equiponderado a la baja y la línea de máximos − mínimos bajo su media), se parecería a 2008.",
+    p5: "Si la mayoría de las empresas aguanta mientras caen los grandes, es una rotación lenta, como en 2000-2002. Si empiezan a soltar la cuerda (más mínimos, el equiponderado a la baja y la línea de máximos − mínimos bajo su media), se parecería a 2008.",
     p6: `Primera señal técnica de cambio: que el S&P cierre por encima de su EMA 200 (${fmt(s200, 0)}) y después de su EMA 50 (${fmt(s50, 0)}).`,
     p7: "Nada de largos agresivos mientras el sesgo sea bajista; preferir value frente a growth; tamaño pequeño y salida definida. La decisión de entrar es tuya.",
   };
