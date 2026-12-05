@@ -141,3 +141,4 @@ textarea.h-input{resize:vertical}
 .h-top th,.h-top td{padding:6px 8px;font-size:12px}
 .h-heat.h-top{min-width:0;width:100%;table-layout:auto}.h-heat.h-top td.c,.h-heat.h-top th{text-align:right;white-space:nowrap}.h-heat.h-top th:first-child,.h-heat.h-top td:first-child{text-align:left}
 .h-heat.h-top th,.h-heat.h-top td{padding:6px 5px;font-size:12px;letter-spacing:0}
+.h-plain{margin:4px 0 10px;padding-left:18px;display:grid;gap:4px;font-size:14px}.h-plain li{line-height:1.45}

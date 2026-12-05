@@ -246,8 +246,21 @@ export function RadarView({ r }: { r: Reading }) {
         <div className="h-panel"><h3 style={{ fontSize: 15 }}>Umbral de anticipación AWNexus</h3>
           <p><b className="mono">{r.verdict.red} de 7</b> familias en contra. Con 5 de 7 y el CLI del G7 entre ellas (el indicador de más peso), hay base para anticiparse a una tendencia bajista. Regla del CLI: un primer mes sin crecer es la alerta; un segundo mes cayendo, la confirmación.</p></div>
         <div className="h-panel"><h3 style={{ fontSize: 15 }}>Qué cambiaría la lectura</h3>
-          <p><span className="h-pill bear">Hacia bajista confirmada</span> XLF/XLP toca −10 · la curva 10Y−2Y toca 0 · el CLI del G7 gira a la baja · los subsidios suben 3 semanas seguidas · los mínimos de 1 año pasan de 100.</p>
-          <p><span className="h-pill bull">Hacia alcista</span> el IPC cruza bajo su EMA de 10 meses · el 2 años gira a la baja · el % de acciones sobre su media de 50 pasa de 20 a 90 · XLY/XLP recupera sus dos EMA.</p></div>
+          <p><span className="h-pill bear">Hacia bajista confirmada</span></p>
+          <ul className="h-plain">
+            <li><b>Regla del −10 (M17):</b> los dos ratios cíclicos pierden a la vez un 10 % frente a consumo básico en 5 semanas: financiero (XLF/XLP) y el segundo ratio ({r.cards.p4.find(c => c.id === "roc5")?.now.split(" ")[0] ?? "XLY"}/XLP). Hoy: {r.cards.p4.find(c => c.id === "roc5")?.now} · {r.cards.p4.find(c => c.id === "roc5")?.prev}.</li>
+            <li><b>Curva de bonos:</b> el 10 años menos el 2 años llega a 0 (alerta estructural, M07).</li>
+            <li><b>CLI del G7</b> empieza a caer (la señal de más peso).</li>
+            <li><b>Subsidios por desempleo:</b> la media de 4 semanas sube 3 semanas seguidas.</li>
+            <li><b>La cuerda se rompe:</b> más de 100 empresas del S&amp;P marcan mínimo de 1 año en una semana.</li>
+          </ul>
+          <p><span className="h-pill bull">Hacia alcista</span></p>
+          <ul className="h-plain">
+            <li><b>Inflación:</b> el IPC cruza por debajo de su media de 10 meses.</li>
+            <li><b>Bono a 2 años</b> gira a la baja (el mercado deja de esperar subidas de tipos).</li>
+            <li><b>Impulso de amplitud:</b> el % de acciones sobre su media de 50 pasa de cerca de 20 a 90.</li>
+            <li><b>Lujo frente a consumo básico (XLY/XLP)</b> vuelve a cotizar por encima de sus dos medias, EMA 50 y EMA 200 (M15).</li>
+          </ul></div>
       </Stop>
 
       <Stop id="p8" n={8} eyebrow="Agenda del cazador" title="Agenda del cazador: qué viene y qué haremos">
