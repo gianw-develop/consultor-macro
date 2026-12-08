@@ -2,12 +2,14 @@ import { FRED_SERIES, YAHOO_SERIES } from "./fetch-raw";
 
 /** Diagnóstico público: qué fuentes de datos responden desde el servidor (solo códigos HTTP, sin datos privados). */
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
-async function probe(url: string, headers: Record<string, string> = {}) {
+async function probe(url: string, headers: Record<string, string> = {}, pick?: (body: string) => unknown) {
   const t = Date.now();
   try {
     const r = await fetch(url, { headers: { "User-Agent": UA, "Accept-Language": "en", ...headers }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
     const body = await r.text();
-    return { status: r.status, ms: Date.now() - t, bytes: body.length, head: body.slice(0, 60).replace(/\s+/g, " ") };
+    let found: unknown;
+    try { found = pick?.(body); } catch { found = "no se pudo leer"; }
+    return { status: r.status, ms: Date.now() - t, bytes: body.length, head: body.slice(0, 60).replace(/\s+/g, " "), ...(pick ? { found } : {}) };
   } catch (e) { return { status: 0, ms: Date.now() - t, error: e instanceof Error ? e.name : "error" }; }
 }
 
@@ -27,6 +29,12 @@ export async function runProbes() {
     fred_api: probe(`https://api.stlouisfed.org/fred/series/observations?series_id=DGS2&file_type=json&limit=1${process.env.FRED_API_KEY ? `&api_key=${encodeURIComponent(process.env.FRED_API_KEY.trim())}` : ""}`),
     nasdaq_SPX: probe(`https://api.nasdaq.com/api/quote/SPX/historical?assetclass=index&fromdate=2026-10-01&todate=${today}&limit=5`, { Accept: "application/json" }),
     nasdaq_SOX: probe(`https://api.nasdaq.com/api/quote/SOX/historical?assetclass=index&fromdate=2026-10-01&todate=${today}&limit=5`, { Accept: "application/json" }),
+    ism_dbnomics: probe("https://api.db.nomics.world/v22/series/ISM/pmi?observations=1&limit=50", { Accept: "application/json" }, (b) => {
+      const docs = (JSON.parse(b)?.series?.docs ?? []) as { series_code: string; series_name: string; period: string[]; value: number[] }[];
+      return docs.map((d) => ({ code: d.series_code, name: d.series_name, n: d.period.length, first: d.period[0], last: d.period.at(-1), tail: d.value.slice(-4) }));
+    }),
+    ism_web: probe("https://www.ismworld.org/supply-management-news-and-reports/reports/ism-pmi-reports/pmi/november/", {}, (b) => b.match(/PMI[^.]{0,80}?(\d{2}\.\d)\s*percent/i)?.[0] ?? null),
+    ism_prn: probe("https://www.prnewswire.com/news/institute-for-supply-management/", {}, (b) => b.match(/Manufacturing PMI[^<]{0,60}?(\d{2}\.\d)%/i)?.[0] ?? null),
     nasdaq_GC: probe(`https://api.nasdaq.com/api/quote/GC%3ACMX/historical?assetclass=commodities&fromdate=2026-10-01&todate=${today}&limit=5`, { Accept: "application/json" }),
   };
   const out = Object.fromEntries(await Promise.all(Object.entries(probes).map(async ([k, p]) => [k, await p])));
