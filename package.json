@@ -16,6 +16,7 @@
     "hunter:snapshot": "tsc -p tsconfig.foundation.json && node scripts/hunter-snapshot.mjs",
     "hunter:breadth": "python3 scripts/hunter_breadth.py",
     "test:hunter": "tsc -p tsconfig.foundation.json && node --test tests/hunter.test.cjs",
+    "test:otp": "tsc -p tsconfig.foundation.json && node --test tests/otp-email.test.cjs",
     "hunter:resumen": "tsc -p tsconfig.foundation.json && node scripts/hunter-resumen.mjs"
   },
   "dependencies": {
