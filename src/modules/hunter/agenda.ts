@@ -39,6 +39,8 @@ export type Releases = Record<string, string[]>;
 export type AgendaCtx = {
   clNow: number; clUp: number; cpiNow: number; cpiEma: number; cpiMax12: number;
   pceNow: number; pceEma: number; gap: number; michNow: number; permitYoY: number;
+  /** Último mes publicado del CLI (AAAA-MM): si ya salió el del mes pasado, el próximo es el mes siguiente. */
+  cliLast?: string;
 };
 
 // Hora de publicación en Nueva York.
@@ -75,9 +77,11 @@ export function ruleDates(today: string): Releases {
 }
 
 /** Fecha aproximada de la OCDE (hacia el día 10 de cada mes). */
-function approxDates(today: string) {
+function approxDates(today: string, cliLast?: string) {
   const t = new Date(`${today}T12:00:00Z`), y = t.getUTCFullYear(), m = t.getUTCMonth();
-  const cli = new Date(Date.UTC(y, t.getUTCDate() > 12 ? m + 1 : m, 10, 12));
+  const prevMonth = new Date(Date.UTC(y, m - 1, 1)).toISOString().slice(0, 7);
+  const published = !!cliLast && cliLast >= prevMonth;
+  const cli = new Date(Date.UTC(y, t.getUTCDate() > 12 || published ? m + 1 : m, 10, 12));
   return { cli: iso(cli) };
 }
 
@@ -118,7 +122,7 @@ export function buildAgenda(releases: Releases | undefined, c: AgendaCtx, today:
   add("permit", d => `Permisos de construcción de ${monthName(d)}`, [`Interanual hoy ${fmt(c.permitYoY, 1, { sign: true, unit: " %" })}. Por debajo de −5 % → la construcción se enfría: aviso adelantado para el crecimiento.`]);
   add("mich", d => `Confianza del consumidor de ${monthName(d, 0)} (Michigan)`, [`Hoy ${fmt(c.michNow, 1)}. Por debajo de 55 → consumidor muy pesimista; con el empleo débil, el consumo se frenaría.`]);
 
-  const a = approxDates(today);
+  const a = approxDates(today, c.cliLast);
   items.push({ date: a.cli, when: `Hacia el ${shortDay(a.cli)} · fecha aproximada`, title: "CLI de la OCDE (G7 y G20)", ifs: ["G7 girando a la baja → la señal de más peso; con el G20 cayendo, el crecimiento pasaría a rojo.", "G7 sigue subiendo → la economía todavía sostiene la tesis alcista de fondo."] });
 
   return items.sort((x, y) => x.date.localeCompare(y.date)).slice(0, max);

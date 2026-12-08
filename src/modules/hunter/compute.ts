@@ -128,6 +128,9 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   // ── Crecimiento ─────────────────────────────────────────────
   const g7 = raw.cli.G7, g20 = raw.cli.G20, us = raw.cli.USA;
   const g7d = delta(g7, 1) ?? 0, g20d = delta(g20, 1) ?? 0, usd = delta(us, 1) ?? 0;
+  // M03: se cuenta el giro. Cambios de menos de 0,01 (invisibles con 2 decimales) son «plano»: primer mes sin crecer = alerta.
+  const FLAT = 0.01, dir = (d: number) => d > FLAT ? 1 : d < -FLAT ? -1 : 0;
+  const g7s = dir(g7d), uss = dir(usd);
   // M02: crecimiento semestral del M1 real; por debajo de 0 es alerta.
   const m1 = toMonthly(F("M1REAL")), m1s = change(m1, 6), m1sPrev = (() => { const a = m1[m1.length - 2], b = m1[m1.length - 8]; return a && b ? (a.value / b.value - 1) * 100 : null; })();
   let g20down = 0; for (let i = 1; i <= 12; i++) { const a = last(g20, i), b = last(g20, i + 1); if (a && b && a.value < b.value) g20down++; else break; }
@@ -145,7 +148,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   let nfpFade = 0; for (let i = 1; i <= 6; i++) { const a = last(nfp3, i), b = last(nfp3, i + 1); if (a && b && a.value < b.value) nfpFade++; else break; }
   const nfpTone: CardTone = nfp3Now < 0 ? "bear" : nfpFade >= 3 ? "warn" : "bull";
   let negatives = 0; if (nfpTone !== "bull") negatives++; if (g20d < 0) negatives++; if (clUp >= 3 || clNow > clMin * 1.15) negatives++; if (permitYoY < -5) negatives++; if (michNow < 55) negatives++; if ((m1s ?? 0) < 0) negatives++;
-  const growthTone: CardTone = g7d < 0 && negatives >= 2 ? "bear" : g7d > 0 && negatives <= 1 ? "bull" : "warn";
+  const growthTone: CardTone = g7s < 0 && negatives >= 2 ? "bear" : g7s > 0 && negatives <= 1 ? "bull" : "warn";
 
   // ── Sectores ────────────────────────────────────────────────
   const close = (s: string) => Y(s);
@@ -186,7 +189,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   // ── Familias y régimen ──────────────────────────────────────
   const families: Family[] = [
     { id: "inflation", name: "Inflación", tone: famTone(inflationTone), note: cpiAbove ? (cpiRising ? "IPC sobre su EMA 10 y subiendo" : "IPC sobre su EMA 10, frenando") : "IPC bajo su EMA 10", section: "p2" },
-    { id: "growth", name: "Crecimiento", tone: famTone(growthTone), note: g7d >= 0 ? (g20d < 0 || usd < 0 ? "G7 sube; otros adelantados giran" : "CLI G7 al alza") : "CLI G7 girando a la baja", section: "p3" },
+    { id: "growth", name: "Crecimiento", tone: famTone(growthTone), note: g7s > 0 ? (g20d < 0 || uss < 0 ? "G7 sube; otros adelantados giran" : "CLI G7 al alza") : g7s === 0 ? "CLI G7 plano: primer mes sin crecer" : "CLI G7 girando a la baja", section: "p3" },
     { id: "bonds", name: "Bonos y Fed", tone: famTone(bondsTone), note: gap > 0.25 ? "descuenta subidas" : gap < -0.25 ? "descuenta bajadas" : "sin presión clara", section: "p2" },
     { id: "sectors", name: "Sectores", tone: famTone(sectorsTone), note: sectorsTone === "bear" ? "lidera lo defensivo" : sectorsTone === "bull" ? "lideran los cíclicos" : "rotación mixta", section: "p4" },
     { id: "price", name: "Precio", tone: famTone(priceTone), note: sNow < s200 ? "bajo EMA 50 y 200" : sNow < s50 ? "bajo EMA 50" : "sobre sus medias", section: "p6" },
@@ -222,7 +225,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const nextName = CYCLE[(CYCLE.indexOf(name) + 1) % 4];
   const g7m = delta(g7, 1) ?? 0;
   const NEXT: Record<string, [string, string]> = {
-    "Boom inflacionario": ["el CLI del G7 empieza a caer (y con él el PIB) mientras la inflación sigue alta", `CLI del G7 ${g7m >= 0 ? "todavía sube" : "ya cae"} (${fmt(g7m, 2, { sign: true })} en el mes) · IPC ${fmt(cpiNow, 2, { unit: " %" })}, ${cpiAbove ? "sobre" : "bajo"} su EMA 10`],
+    "Boom inflacionario": ["el CLI del G7 empieza a caer (y con él el PIB) mientras la inflación sigue alta", `CLI del G7 ${g7s > 0 ? "todavía sube" : g7s === 0 ? "se ha frenado (plano, primer mes sin crecer)" : "ya cae"} (${fmt(g7m, 3, { sign: true })} en el mes) · IPC ${fmt(cpiNow, 2, { unit: " %" })}, ${cpiAbove ? "sobre" : "bajo"} su EMA 10`],
     "Estanflación": ["la inflación baja de su EMA 10 con el crecimiento todavía débil", `IPC ${fmt(cpiNow, 2, { unit: " %" })} frente a su EMA 10 ${fmt(cpiEma, 2, { unit: " %" })} · CLI del G7 ${fmt(g7m, 2, { sign: true })} en el mes`],
     "Crisis deflacionaria": ["el CLI del G7 vuelve a subir con la inflación contenida", `CLI del G7 ${fmt(g7m, 2, { sign: true })} en el mes · IPC ${cpiAbove ? "sobre" : "bajo"} su EMA 10`],
     "Boom desinflacionario": ["la inflación vuelve a subir sobre su EMA 10 con el crecimiento fuerte", `IPC ${fmt(cpiNow, 2, { unit: " %" })} frente a su EMA 10 ${fmt(cpiEma, 2, { unit: " %" })} · CLI del G7 ${fmt(g7m, 2, { sign: true })}`],
@@ -248,7 +251,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     : verdict.label === "Sesgo alcista" ? "Sesgo alcista, todavía sin confirmar: falta que el crecimiento y la amplitud lo acompañen."
     : verdict.label.includes("confirmada") ? `${verdict.label}: las familias de más peso ya acompañan.` : "Sin tendencia clara: las familias se contradicen; mejor esperar.";
 
-  const agenda = buildAgenda(raw.releases, { clNow, clUp, cpiNow, cpiEma, cpiMax12, pceNow, pceEma, gap, michNow, permitYoY }, today);
+  const agenda = buildAgenda(raw.releases, { clNow, clUp, cpiNow, cpiEma, cpiMax12, pceNow, pceEma, gap, michNow, permitYoY, cliLast: last(g7)?.period }, today);
 
   // ── Tarjetas ────────────────────────────────────────────────
   const sp = (p: Point[], c: string): Spark => ({ v: values(p), c });
@@ -262,9 +265,9 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       { id: "y2", title: "Bono a 2 años frente a la Fed", now: fmt(y2Now, 2, { unit: " %" }), prev: `Fed ${fmt(fedNow, 2, { unit: " %" })}`, tone: gap > 0.25 ? "bear" : gap < -0.25 ? "bull" : "flat", act: "Diario", today: `${fmt(gap, 2, { sign: true })} frente al tipo de la Fed: ${gap > 0.25 ? `el mercado espera unas ${Math.max(1, Math.round(gap / 0.25))} subidas de 25 puntos básicos` : gap < -0.25 ? `el mercado espera unas ${Math.max(1, Math.round(-gap / 0.25))} bajadas` : "sin cambios esperados"}.`, info: INFO.y2, spark: [sp(y2Spark, "--bear"), sp(fedSpark, "--muted")] },
     ],
     p3: [
-      { id: "clig7", title: "CLI del G7 · indicador principal AWNexus", now: fmt(last(g7)?.value, 2), prev: `antes ${fmt(last(g7, 2)?.value, 2)}`, tone: g7d > 0 ? "bull" : g7d === 0 ? "warn" : "bear", act: `Mensual · ${nx("cli", "dato de " + month(last(g7)?.period))}`, today: g7d > 0 ? `Sigue subiendo${g7d < (delta(g7, 2) ?? 0) / 2 ? ", cada vez más despacio" : ""}. Es el pilar que sostiene la economía.` : g7d === 0 ? "Primer mes sin crecer: alerta." : "Gira a la baja: la señal de más peso del radar.", info: INFO.clig7, spark: [sp(tail(g7, 13), g7d >= 0 ? "--bull" : "--bear")], ref: 100 },
+      { id: "clig7", title: "CLI del G7 · indicador principal AWNexus", now: fmt(last(g7)?.value, 2), prev: `antes ${fmt(last(g7, 2)?.value, 2)}`, tone: g7s > 0 ? "bull" : g7s === 0 ? "warn" : "bear", act: `Mensual · ${nx("cli", "dato de " + month(last(g7)?.period))}`, today: g7s > 0 ? `Sigue subiendo${g7d < (delta(g7, 2) ?? 0) / 2 ? ", cada vez más despacio" : ""}. Es el pilar que sostiene la economía.` : g7s === 0 ? `Plano (${fmt(g7d, 3, { sign: true })}): primer mes sin crecer = alerta (M03). Un segundo mes cayendo sería la confirmación.` : "Gira a la baja: la señal de más peso del radar.", info: INFO.clig7, spark: [sp(tail(g7, 13), g7d >= 0 ? "--bull" : "--bear")], ref: 100 },
       { id: "clig20", title: "CLI del G20", now: fmt(last(g20)?.value, 2), prev: `antes ${fmt(last(g20, 2)?.value, 2)}`, tone: g20d < 0 ? "warn" : "bull", act: "Mensual", today: g20d < 0 ? `${g20down >= 2 ? `${g20down} meses cayendo` : "Cae"}${(last(g20)?.value ?? 100) < 100 ? " y ya está bajo 100" : ""}. Incluye a China y a los emergentes.` : "Sube: el ciclo global acompaña.", info: INFO.clig20, spark: [sp(tail(g20, 13), g20d < 0 ? "--warn" : "--bull")], ref: 100 },
-      { id: "uscli", title: "CLI de EE. UU. (USCLI)", now: fmt(last(us)?.value, 2), prev: `antes ${fmt(last(us, 2)?.value, 2)}`, tone: usd > 0 ? "bull" : usd === 0 ? "warn" : "bear", act: "Mensual · OCDE, el mismo día que el G7", today: usd > 0 ? "Sube: la economía de EE. UU. todavía acelera frente a su tendencia." : usd === 0 ? "Primer mes sin crecer: alerta." : "Gira a la baja: en la M20 fue la primera señal de la tesis bajista de 2021.", info: INFO.uscli, spark: [sp(tail(us, 13), usd >= 0 ? "--bull" : "--bear")], ref: 100 },
+      { id: "uscli", title: "CLI de EE. UU. (USCLI)", now: fmt(last(us)?.value, 2), prev: `antes ${fmt(last(us, 2)?.value, 2)}`, tone: uss > 0 ? "bull" : uss === 0 ? "warn" : "bear", act: "Mensual · OCDE, el mismo día que el G7", today: uss > 0 ? "Sube: la economía de EE. UU. todavía acelera frente a su tendencia." : uss === 0 ? "Plano: primer mes sin crecer, alerta." : "Gira a la baja: en la M20 fue la primera señal de la tesis bajista de 2021.", info: INFO.uscli, spark: [sp(tail(us, 13), usd >= 0 ? "--bull" : "--bear")], ref: 100 },
       { id: "claims", title: "Subsidios por desempleo (media 4 semanas)", now: fmt(clNow, 0), prev: `antes ${fmt(last(claims, 2)?.value, 0)}`, tone: clUp >= 3 ? "bear" : clNow <= clMin * 1.05 ? "bull" : "flat", act: "Semanal, cada jueves", today: clUp >= 3 ? `Suben ${clUp} semanas seguidas: primer aviso de daño en el empleo.` : clNow <= clMin * 1.05 ? "Cerca del mínimo del año: las empresas casi no despiden." : "Estables.", info: INFO.claims, spark: [sp(tail(claims, 26), "--bull")] },
       { id: "permit", title: "Permisos de construcción", now: `${fmt((last(permit)?.value ?? NaN) / 1000, 3)} M`, prev: `antes ${fmt((last(permit, 2)?.value ?? NaN) / 1000, 3)} M`, tone: permitYoY < -5 ? "bear" : permitYoY > 5 ? "bull" : "flat", act: "Mensual", today: `${fmt(permitM, 1, { sign: true, unit: " %" })} en el mes y ${fmt(permitYoY, 1, { sign: true, unit: " %" })} en el año.${permitYoY < -5 ? " Los tipos altos frenan la vivienda." : ""}`, info: INFO.permit, spark: [sp(tail(permit, 13).map(p => ({ ...p, value: p.value / 1000 })), permitYoY < -5 ? "--bear" : "--bull")] },
       { id: "mich", title: "Confianza del consumidor (Michigan)", now: fmt(michNow, 1), prev: `antes ${fmt(last(mich, 2)?.value, 1)}`, tone: michNow < 55 ? "bear" : michNow > 70 ? "bull" : "flat", act: "Mensual", today: michNow < 55 ? "Muy baja: el consumidor está pesimista por los precios." : "Confianza en niveles normales.", info: INFO.mich, spark: [sp(tail(mich, 13), "--bear")] },
@@ -331,7 +334,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const formulas: Formulas = {
     buy: [
       { id: "b-infl", label: "La inflación cruza por debajo de su EMA de 10 meses", ok: !cpiAbove, detail: `IPC ${pct(cpiNow)} frente a su EMA 10 ${pct(cpiEma)} (${month(last(cpiY)?.period)})`, source: "M20 · M09" },
-      { id: "b-cli", label: "El CLI del G7 gira al alza", ok: g7d > 0, detail: `G7 ${fmt(last(g7)?.value, 2)} (${fmt(g7d, 2, { sign: true })} en el mes) · EE. UU. ${fmt(last(us)?.value, 2)} (${fmt(usd, 2, { sign: true })})`, source: "M20 · M03" },
+      { id: "b-cli", label: "El CLI del G7 gira al alza", ok: g7s > 0, detail: `G7 ${fmt(last(g7)?.value, 2)} (${fmt(g7d, 2, { sign: true })} en el mes) · EE. UU. ${fmt(last(us)?.value, 2)} (${fmt(usd, 2, { sign: true })})`, source: "M20 · M03" },
       { id: "b-cum", label: "1.er impulso de participación: la línea acumulada de máximos − mínimos cruza sobre su media", ok: cum?.above === true, detail: cum ? `${cum.above ? "Por encima" : "Por debajo"} de su media desde el ${day(cum.since)}` : "Sin dato", source: "M20 · M18" },
       { id: "b-impulse", label: "2.º impulso: el % de acciones sobre su media de 50 pasa de ~20 a 90", ok: impulseRecent, detail: impulseRecent ? `De ${day(impulse![0])} a ${day(impulse![1])}` : `Hoy ${fmt(breadth.pct50, 0)} %; mínimo de 3 meses ${fmt(breadth.pct50Min, 0)} % el ${day(breadth.pct50MinDate)}`, source: "M20 · M19 · M11" },
     ],
@@ -341,7 +344,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       { id: "b-ema50", label: "El S&P recupera su EMA 50 diaria (confirmación tardía)", ok: sNow > s50, detail: `S&P ${fmt(sNow, 0)} · EMA 50 ${fmt(s50, 0)}`, source: "M20" },
     ],
     sell: [
-      { id: "s-cli", label: "El CLI se debilita (G7 o EE. UU.)", ok: g7d < 0 || usd < 0, detail: `G7 ${fmt(g7d, 2, { sign: true })} · EE. UU. ${fmt(usd, 2, { sign: true })} en el último mes`, source: "M20 · M03" },
+      { id: "s-cli", label: "El CLI se debilita: deja de crecer o cae (G7 o EE. UU.)", ok: g7s <= 0 || uss < 0, detail: `G7 ${fmt(g7d, 3, { sign: true })} · EE. UU. ${fmt(usd, 3, { sign: true })} en el último mes`, source: "M20 · M03" },
       { id: "s-cum", label: "Los máximos − mínimos acumulados se deterioran", ok: cum?.above === false, detail: cum ? `Línea ${cum.above ? "por encima" : "por debajo"} de su media desde el ${day(cum.since)}` : "Sin dato", source: "M20 · M18" },
       { id: "s-xly", label: "XLY cede frente a XLP", ok: roc12Now < 0, detail: `ROC 12 meses de XLY/XLP ${fmt(roc12Now, 1, { sign: true, unit: " %" })}`, source: "M20 · M16" },
     ],
