@@ -16,5 +16,5 @@ export default async function Page() {
   const auth = requestAuth(new Request("https://consultormacro.com/annienexus/ajustes", { headers: { cookie: h.get("cookie") ?? "" } }));
   const claims = auth ? await auth.claims().catch(() => null) : null;
   const viaCode = claims?.email ? null : await neonUser(new NextRequest("https://consultormacro.com/annienexus/ajustes", { headers: { cookie: h.get("cookie") ?? "" } }));
-  return <SettingsView email={claims?.email ?? viaCode?.email ?? "—"} supabaseUrl={config?.url} supabaseKey={config?.key} />;
+  return <SettingsView email={claims?.email ?? viaCode?.email ?? "—"} via={claims?.email ? "clave" : "codigo"} supabaseUrl={config?.url} supabaseKey={config?.key} />;
 }
