@@ -50,23 +50,23 @@ export function otpEmail({ code, minutes }: Pick<OtpEvent, "code" | "minutes">, 
   const subject = `${spaced} es tu código de acceso · AWNexus`;
   const text = [`Tu código de acceso a AWNexus: ${spaced}`, "", caduca, "Si no lo has pedido tú, ignora este correo: nadie puede entrar sin el código.", "", "AWNexus · consultormacro.com"].join("\n");
   const html = `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Código de acceso AWNexus</title></head>
-<body style="margin:0;padding:0;background:#07090b;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#07090b;padding:32px 16px;"><tr><td align="center">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px;background:#101418;border:1px solid #2a3640;border-radius:12px;overflow:hidden;">
-    <tr><td style="background:#ffad33;padding:10px 20px;font:600 12px/1.2 ${MONO};letter-spacing:2px;color:#07090b;">AWNEXUS TERMINAL</td></tr>
-    <tr><td align="center" style="padding:28px 24px 8px;"><img src="${esc(origin)}/app-icons/icon-192.png" width="64" height="64" alt="AWNexus" style="display:block;border:0;border-radius:14px;"></td></tr>
-    <tr><td align="center" style="padding:8px 24px 0;font:500 20px/1.3 ${SANS};color:#f0f2f4;">Tu código de acceso</td></tr>
-    <tr><td align="center" style="padding:6px 24px 0;font:14px/1.5 ${SANS};color:#a3b2be;">Escríbelo en la pantalla de acceso de AWNexus.</td></tr>
-    <tr><td align="center" style="padding:24px 24px 18px;">
+<html lang="es" style="background:#07090b;"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><meta name="supported-color-schemes" content="dark light"><title>Código de acceso AWNexus</title></head>
+<body bgcolor="#07090b" style="margin:0;padding:0;background:#07090b;min-height:100vh;">
+<table role="presentation" width="100%" height="100%" bgcolor="#07090b" cellpadding="0" cellspacing="0" style="background:#07090b;min-height:100vh;"><tr><td align="center" valign="top" style="padding:44px 16px 56px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px;background:#101418;border:1px solid #2a3640;border-radius:14px;overflow:hidden;">
+    <tr><td style="background:#ffad33;padding:14px 24px;font:600 12px/1.2 ${MONO};letter-spacing:3px;color:#07090b;">AWNEXUS TERMINAL</td></tr>
+    <tr><td align="center" style="padding:44px 28px 14px;"><img src="${esc(origin)}/app-icons/icon-192.png" width="72" height="72" alt="AWNexus" style="display:block;border:0;border-radius:16px;"></td></tr>
+    <tr><td align="center" style="padding:16px 28px 0;font:500 22px/1.3 ${SANS};color:#f0f2f4;">Tu código de acceso</td></tr>
+    <tr><td align="center" style="padding:12px 28px 0;font:15px/1.6 ${SANS};color:#a3b2be;">Escríbelo en la pantalla de acceso de AWNexus.</td></tr>
+    <tr><td align="center" style="padding:36px 24px 28px;">
       <table role="presentation" width="78%" cellpadding="0" cellspacing="0" style="max-width:300px;"><tr>
-        <td align="center" style="background:#07090b;border:2px solid #ffad33;border-radius:12px;padding:22px 8px 22px 20px;font:700 44px/1 ${MONO};letter-spacing:12px;color:#ffad33;">${esc(code)}</td>
+        <td align="center" style="background:#07090b;border:2px solid #ffad33;border-radius:12px;padding:26px 8px 26px 20px;font:700 44px/1 ${MONO};letter-spacing:12px;color:#ffad33;">${esc(code)}</td>
       </tr></table>
     </td></tr>
-    <tr><td align="center" style="padding:0 24px 22px;font:13px/1.5 ${SANS};color:#a3b2be;">${esc(caduca)}</td></tr>
-    <tr><td style="border-top:1px solid #2a3640;padding:12px 20px;font:11px/1.5 ${MONO};color:#7d8b96;">■ CONEXIÓN CIFRADA · Si no lo has pedido tú, ignora este correo. Nunca te pediremos este código.</td></tr>
+    <tr><td align="center" style="padding:0 28px 40px;font:14px/1.6 ${SANS};color:#a3b2be;">${esc(caduca)}</td></tr>
+    <tr><td style="border-top:1px solid #2a3640;padding:20px 24px 22px;font:11px/1.8 ${MONO};color:#7d8b96;">■ CONEXIÓN CIFRADA<br>Si no lo has pedido tú, ignora este correo.<br>Nunca te pediremos este código.</td></tr>
   </table>
-  <p style="margin:16px 0 0;font:11px/1.5 ${SANS};color:#5b6862;">AWNexus · <a href="${esc(origin)}" style="color:#5b6862;">consultormacro.com</a></p>
+  <p style="margin:28px 0 0;font:12px/1.6 ${SANS};color:#5b6862;">AWNexus · <a href="${esc(origin)}" style="color:#5b6862;">consultormacro.com</a></p>
 </td></tr></table>
 </body></html>`;
   return { subject, text, html };
