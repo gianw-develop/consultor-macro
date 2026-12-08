@@ -10,6 +10,13 @@ type Mode = "email" | "code" | "password" | "offer";
 const PASSKEY_FLAG = "awn-passkey";
 const flag = { get() { try { return localStorage.getItem(PASSKEY_FLAG) === "1"; } catch { return false; } }, set() { try { localStorage.setItem(PASSKEY_FLAG, "1"); } catch { /* sin almacenamiento */ } } };
 
+/** Muestra el código como «553 – 848» (al escribir, pegar o autorrellenar); al comprobarlo solo cuentan las cifras. */
+function formatCode(e: React.FormEvent<HTMLInputElement>) {
+  const el = e.currentTarget, d = el.value.replace(/\D/g, "").slice(0, 8);
+  const v = d.length > 3 ? `${d.slice(0, 3)} – ${d.slice(3)}` : d;
+  if (v !== el.value) el.value = v;
+}
+
 export function AccessForm({ configured, destination = "/annienexus", notice, supabaseUrl, supabaseKey, codeByEmail = false }: { configured: boolean; destination?: string; notice?: string; supabaseUrl?: string; supabaseKey?: string; codeByEmail?: boolean }) {
   const [message, setMessage] = useState(notice ? NOTICE[notice] ?? "" : "");
   const [busy, setBusy] = useState(false);
@@ -154,7 +161,7 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
           {mode === "code" && <form onSubmit={verifyCode}>
             <p className="term-hint">Código de 6 dígitos enviado a {email.trim().toLowerCase()}</p>
             <label className="term-label" htmlFor="term-code">CÓDIGO</label>
-            <div className="term-field"><span aria-hidden="true">&gt;</span><input id="term-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,8}" maxLength={8} placeholder="000000" required disabled={disabled} autoFocus /><i className="term-caret" aria-hidden="true" /></div>
+            <div className="term-field"><span aria-hidden="true">&gt;</span><input id="term-code" className="term-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{3} – [0-9]{3,5}" title="Código de 6 cifras" maxLength={11} placeholder="000 – 000" required disabled={disabled} autoFocus onInput={formatCode} /><i className="term-caret" aria-hidden="true" /></div>
             <button className="term-go" disabled={disabled}>{busy ? "VERIFICANDO…" : "ENTRAR"} <kbd>↵</kbd></button>
             <button type="button" className="term-link" onClick={() => { setMode("email"); setMessage(""); }} disabled={disabled}>Cambiar correo o pedir otro código</button>
           </form>}

@@ -12,6 +12,8 @@
 .term-field{width:100%;display:flex;align-items:center;gap:10px;border:1px solid var(--t-line);background:#000;padding:0 14px;height:48px}
 .term-field:focus-within{border-color:var(--t-amber)}
 .term-field>span{color:var(--t-amber);font-size:16px}
+.term-field input.term-code{font-size:22px;letter-spacing:.28em;color:var(--t-amber);font-weight:600}
+.term-field input.term-code::placeholder{color:#3b4650;letter-spacing:.28em}
 .term-field input{flex:1;min-width:0;background:transparent;border:0;outline:none;color:var(--t-text);font:400 16px var(--t-mono);text-align:center;caret-color:transparent}
 .term-caret{width:9px;height:18px;background:var(--t-amber);animation:term-blink 1s steps(1) infinite}
 @keyframes term-blink{50%{opacity:0}}
