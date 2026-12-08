@@ -10,11 +10,15 @@ type Mode = "email" | "code" | "password" | "offer";
 const PASSKEY_FLAG = "awn-passkey";
 const flag = { get() { try { return localStorage.getItem(PASSKEY_FLAG) === "1"; } catch { return false; } }, set() { try { localStorage.setItem(PASSKEY_FLAG, "1"); } catch { /* sin almacenamiento */ } } };
 
-/** Muestra el código como «553 – 848» (al escribir, pegar o autorrellenar); al comprobarlo solo cuentan las cifras. */
-function formatCode(e: React.FormEvent<HTMLInputElement>) {
-  const el = e.currentTarget, d = el.value.replace(/\D/g, "").slice(0, 8);
-  const v = d.length > 3 ? `${d.slice(0, 3)} – ${d.slice(3)}` : d;
-  if (v !== el.value) el.value = v;
+/** Código en 6 cuadros (uno por cifra). Es un solo campo por dentro: autorrelleno del iPhone y pegar siguen funcionando. */
+function OtpInput({ disabled }: { disabled: boolean }) {
+  const [code, setCode] = useState("");
+  const at = Math.min(code.length, 5);
+  return <div className="term-otp">
+    <input id="term-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" title="Código de 6 cifras" maxLength={6} required disabled={disabled} autoFocus
+      value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} aria-label="Código de 6 cifras" />
+    {Array.from({ length: 6 }, (_, i) => <span key={i} aria-hidden="true" className={`term-otp-box${code[i] ? " full" : ""}${i === at ? " on" : ""}`}>{code[i] ?? ""}</span>)}
+  </div>;
 }
 
 export function AccessForm({ configured, destination = "/annienexus", notice, supabaseUrl, supabaseKey, codeByEmail = false }: { configured: boolean; destination?: string; notice?: string; supabaseUrl?: string; supabaseKey?: string; codeByEmail?: boolean }) {
@@ -161,7 +165,7 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
           {mode === "code" && <form onSubmit={verifyCode}>
             <p className="term-hint">Código de 6 dígitos enviado a {email.trim().toLowerCase()}</p>
             <label className="term-label" htmlFor="term-code">CÓDIGO</label>
-            <div className="term-field"><span aria-hidden="true">&gt;</span><input id="term-code" className="term-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{3} – [0-9]{3,5}" title="Código de 6 cifras" maxLength={11} placeholder="000 – 000" required disabled={disabled} autoFocus onInput={formatCode} /><i className="term-caret" aria-hidden="true" /></div>
+            <OtpInput disabled={disabled} />
             <button className="term-go" disabled={disabled}>{busy ? "VERIFICANDO…" : "ENTRAR"} <kbd>↵</kbd></button>
             <button type="button" className="term-link" onClick={() => { setMode("email"); setMessage(""); }} disabled={disabled}>Cambiar correo o pedir otro código</button>
           </form>}
