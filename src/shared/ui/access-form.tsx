@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 import { Brand } from "./brand";
 import { DotMatrix } from "./dot-matrix";
@@ -13,9 +13,16 @@ const flag = { get() { try { return localStorage.getItem(PASSKEY_FLAG) === "1"; 
 /** Código en 6 cuadros (uno por cifra). Es un solo campo por dentro: autorrelleno del iPhone y pegar siguen funcionando. */
 function OtpInput({ disabled }: { disabled: boolean }) {
   const [code, setCode] = useState("");
+  const ref = useRef<HTMLInputElement>(null), tried = useRef("");
   const at = Math.min(code.length, 5);
+  // Con las 6 cifras (escritas, pegadas o autorrellenadas) entra solo, una vez por código.
+  useEffect(() => {
+    if (code.length !== 6 || disabled || tried.current === code) return;
+    tried.current = code;
+    ref.current?.form?.requestSubmit();
+  }, [code, disabled]);
   return <div className="term-otp">
-    <input id="term-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" title="Código de 6 cifras" maxLength={6} required disabled={disabled} autoFocus
+    <input ref={ref} id="term-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" title="Código de 6 cifras" maxLength={6} required disabled={disabled} autoFocus
       value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} aria-label="Código de 6 cifras" />
     {Array.from({ length: 6 }, (_, i) => <span key={i} aria-hidden="true" className={`term-otp-box${code[i] ? " full" : ""}${i === at ? " on" : ""}`}>{code[i] ?? ""}</span>)}
   </div>;
