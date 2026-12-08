@@ -32,7 +32,7 @@ test('el correo AWNexus lleva el código, la caducidad y escapa el texto', () =>
   assert.equal(ev.minutes, 5);
   const mail = otpEmail(ev);
   assert.equal(mail.subject, '483 920 es tu código de acceso · AWNexus');
-  assert.ok(mail.html.includes('483 920') && mail.html.includes('Caduca en 5 minutos') && mail.html.includes('AWNEXUS TERMINAL'));
+  assert.ok(mail.html.includes('483920') && mail.html.includes('Caduca en 5 minutos') && mail.html.includes('AWNEXUS TERMINAL'));
   assert.ok(mail.text.includes('ignora este correo'));
   assert.equal(parseOtpEvent({ event_type: 'user.created' }), null);
   assert.throws(() => parseOtpEvent({ event_type: 'send.otp', user: {}, event_data: { otp_code: '1' } }));

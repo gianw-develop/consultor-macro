@@ -58,8 +58,10 @@ export function otpEmail({ code, minutes }: Pick<OtpEvent, "code" | "minutes">, 
     <tr><td align="center" style="padding:28px 24px 8px;"><img src="${esc(origin)}/app-icons/icon-192.png" width="64" height="64" alt="AWNexus" style="display:block;border:0;border-radius:14px;"></td></tr>
     <tr><td align="center" style="padding:8px 24px 0;font:500 20px/1.3 ${SANS};color:#f0f2f4;">Tu código de acceso</td></tr>
     <tr><td align="center" style="padding:6px 24px 0;font:14px/1.5 ${SANS};color:#a3b2be;">Escríbelo en la pantalla de acceso de AWNexus.</td></tr>
-    <tr><td align="center" style="padding:22px 24px;">
-      <div style="display:inline-block;background:#07090b;border:1px solid #ffad33;border-radius:10px;padding:16px 26px;font:600 34px/1 ${MONO};letter-spacing:8px;color:#ffad33;">${esc(spaced)}</div>
+    <tr><td align="center" style="padding:24px 24px 18px;">
+      <table role="presentation" width="78%" cellpadding="0" cellspacing="0" style="max-width:300px;"><tr>
+        <td align="center" style="background:#07090b;border:2px solid #ffad33;border-radius:12px;padding:22px 8px 22px 20px;font:700 44px/1 ${MONO};letter-spacing:12px;color:#ffad33;">${esc(code)}</td>
+      </tr></table>
     </td></tr>
     <tr><td align="center" style="padding:0 24px 22px;font:13px/1.5 ${SANS};color:#a3b2be;">${esc(caduca)}</td></tr>
     <tr><td style="border-top:1px solid #2a3640;padding:12px 20px;font:11px/1.5 ${MONO};color:#7d8b96;">■ CONEXIÓN CIFRADA · Si no lo has pedido tú, ignora este correo. Nunca te pediremos este código.</td></tr>
