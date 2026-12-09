@@ -31,7 +31,7 @@ function InfoCard({ c }: { c: Card }) {
 const shortDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
 
 function ChangeList({ list, empty }: { list: Change[]; empty: string }) {
-  return list.length ? <ul className="h-chg">{list.map((c, i) => <li key={i} className={c.effect}><b>{c.label}</b> <span className="muted">{c.from} → {c.to}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>{empty}</p>;
+  return list.length ? <ul className="h-chg">{list.map((c, i) => <li key={i} className={c.effect}><b>{c.label}</b> <span className="muted">{c.from ? `${c.from} → ${c.to}` : c.to}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>{empty}</p>;
 }
 
 /** Qué ha cambiado: lo que suma a cada tesis, lo que no se mueve y la línea de evidencia. */

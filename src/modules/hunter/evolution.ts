@@ -14,16 +14,19 @@ const LAG: Record<string, number> = {
 };
 const CLI_LAG = 40;
 const addDays = (date: string, d: number) => new Date(Date.parse(`${date.length === 7 ? `${date}-01` : date}T00:00:00Z`) + d * 864e5).toISOString().slice(0, 10);
-const known = (points: Point[], date: string, lag: number) => points.filter(p => addDays(p.period, lag) <= date);
+/** Lo publicado hasta `date`: si sabemos el día en que se vio el dato, ese; si no, el retraso habitual. */
+const known = (points: Point[], date: string, lag: number, seen?: Record<string, string>) =>
+  points.filter(p => (seen?.[p.period] ?? addDays(p.period, lag)) <= date);
 
 /** Las series tal como se conocían el día `date`. */
 export function knownOn(raw: Raw, date: string): Raw {
   const map = (o: Record<string, Point[]>, lag: (k: string) => number) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, known(v, date, lag(k))]));
   return {
     fetchedAt: `${date}T21:00:00.000Z`,
-    fred: map(raw.fred, k => LAG[k] ?? 45),
+    fred: Object.fromEntries(Object.entries(raw.fred).map(([k, v]) => [k, known(v, date, LAG[k] ?? 45, raw.seen?.[`fred:${k}`])])),
     yahoo: map(raw.yahoo, () => 0),
-    cli: { G7: known(raw.cli.G7, date, CLI_LAG), G20: known(raw.cli.G20, date, CLI_LAG), USA: known(raw.cli.USA, date, CLI_LAG) },
+    cli: { G7: known(raw.cli.G7, date, CLI_LAG, raw.seen?.["cli:G7"]), G20: known(raw.cli.G20, date, CLI_LAG, raw.seen?.["cli:G20"]), USA: known(raw.cli.USA, date, CLI_LAG, raw.seen?.["cli:USA"]) },
+    seen: raw.seen,
     releases: raw.releases,
   };
 }
@@ -54,13 +57,14 @@ export function breadthOn(b: Breadth, date: string): Breadth {
   return out;
 }
 
-export type Change = { kind: "family" | "step" | "card"; label: string; from: string; to: string; effect: "bull" | "bear" };
+export type Change = { kind: "family" | "step" | "card" | "event"; label: string; from: string; to: string; effect: "bull" | "bear" };
 export type Evolution = {
   since: string; changes: Change[]; steady: string[]; timeline: { date: string; changes: Change[] }[];
   /** Frente a la sesión anterior: qué ha cambiado desde ayer y si el resumen se mantiene. */
   daily: { since: string; changes: Change[]; sameVerdict: boolean; sameRegime: boolean; verdictBefore: string; regimeBefore: string };
 };
 
+const pct = (v: number) => (Math.round(v * 100) / 100).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const FAM: Record<FamilyTone, [number, string]> = { red: [0, "en contra"], mixed: [1, "en alerta"], neutral: [2, "neutral"], green: [3, "a favor"] };
 const CARD: Record<CardTone, [number, string]> = { bear: [0, "en contra"], warn: [1, "en alerta"], flat: [2, "neutral"], bull: [3, "a favor"] };
 
@@ -71,15 +75,21 @@ export function diffReadings(before: Reading, now: Reading): Change[] {
     const b = before.families.find(x => x.id === f.id);
     if (b && b.tone !== f.tone) out.push({ kind: "family", label: f.name, from: FAM[b.tone][1], to: FAM[f.tone][1], effect: FAM[f.tone][0] > FAM[b.tone][0] ? "bull" : "bear" });
   }
+  // Decisión de la Fed: se cuenta como suceso aunque no cambie el tono de ninguna familia.
+  if (Number.isFinite(before.fedRate) && Number.isFinite(now.fedRate) && before.fedRate !== now.fedRate) {
+    const up = now.fedRate > before.fedRate, range = (u: number) => `${pct(u - 0.25)}–${pct(u)} %`;
+    out.push({ kind: "event", label: up ? "La Fed sube los tipos" : "La Fed baja los tipos", from: range(before.fedRate), to: range(now.fedRate), effect: up ? "bear" : "bull" });
+  }
+  // Pasos de las fórmulas (M20), con el grupo al que pertenecen para que la frase se entienda sola.
   const steps = (r: Reading) => [
-    ...r.formulas.buy.map(s => ({ ...s, side: "bull" as const })), ...r.formulas.buyBoost.map(s => ({ ...s, side: "bull" as const })),
-    { ...r.formulas.buyFilter, side: "bear" as const }, ...r.formulas.sell.map(s => ({ ...s, side: "bear" as const })), { ...r.formulas.confirm, side: "bear" as const },
+    ...r.formulas.buy.map(s => ({ ...s, side: "bull" as const, group: "Paso de compra" })), ...r.formulas.buyBoost.map(s => ({ ...s, side: "bull" as const, group: "Refuerzo de compra" })),
+    { ...r.formulas.buyFilter, side: "bear" as const, group: "Filtro de compra" }, ...r.formulas.sell.map(s => ({ ...s, side: "bear" as const, group: "Señal bajista" })), { ...r.formulas.confirm, side: "bear" as const, group: "Confirmación bajista" },
   ];
   const prev = new Map(steps(before).map(s => [s.id, s.ok]));
   for (const s of steps(now)) {
     const was = prev.get(s.id);
     if (was === undefined || was === s.ok) continue;
-    out.push({ kind: "step", label: s.label, from: was ? "se cumplía" : "no se cumplía", to: s.ok ? "se cumple" : "deja de cumplirse", effect: s.ok === (s.side === "bull") ? "bull" : "bear" });
+    out.push({ kind: "step", label: `${s.group} · ${s.label}`, from: "", to: s.ok ? "ahora se cumple" : "ya no se cumple", effect: s.ok === (s.side === "bull") ? "bull" : "bear" });
   }
   const cards = (r: Reading) => Object.values(r.cards).flat();
   const prevCards = new Map(cards(before).map(c => [c.id, c.tone]));

@@ -1,7 +1,7 @@
 /** Descarga de las series del Radar Cazador: FRED, OCDE y Yahoo, sin claves. Sin dependencias de Next. */
 import type { Point } from "./math";
 import type { Raw } from "./compute";
-import { RELEASES, parseFomc, type Releases } from "./agenda";
+import { FOMC_FALLBACK, RELEASES, parseFomc, type Releases } from "./agenda";
 
 export const FRED_SERIES = ["PCEPI", "PCEPILFE", "CPIAUCNS", "CPIAUCSL", "CORESTICKM159SFRBATL", "DGS2", "DGS10", "DFEDTARU", "T10Y2Y", "IC4WSA", "PERMIT", "UMCSENT", "NEWORDER", "M1REAL", "A191RL1Q225SBEA", "PAYEMS", "UNRATE", "RSAFS"];
 /** Si Yahoo no responde, estos índices salen de FRED (cierre oficial, con un día de retraso). */
@@ -162,7 +162,7 @@ export async function fetchRaw(now = new Date(), backup?: Raw, fredKey = process
     try { const j = JSON.parse(txt ?? "null"); dates = (Array.isArray(j?.release_dates) ? j.release_dates : []).map((r: { date?: string }) => r?.date ?? "").filter((d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today); } catch { /* sin calendario */ }
     return [k, dates] as const;
   })).then(r => Object.fromEntries(r.filter(([, d]) => d.length)) as Releases) : Promise.resolve({} as Releases);
-  const fomcJob = get("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", 8_000, 2).then(h => parseFomc(h ?? "").filter(d => d >= today));
+  const fomcJob = get("https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", 8_000, 2).then(h => parseFomc(h ?? "").filter(d => d >= addDay(today, -3)));
   const cliJob = get(`https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI/G7+USA+G20.M.LI...AA...H?startPeriod=${now.getUTCFullYear() - 3}-01&dimensionAtObservation=AllDimensions&format=csvfilewithlabels`, 20_000);
   const [{ fred, alt }, { map, yahooOk, altOk }, cliCsv, releases, fomc] = await Promise.all([fredBlock(), priceBlock(), cliJob, releasesJob, fomcJob]);
   if (fomc.length) releases.fomc = fomc;
@@ -171,19 +171,68 @@ export async function fetchRaw(now = new Date(), backup?: Raw, fredKey = process
   const fredOk = fred.filter(([, p]) => p.length > 0).length;
   for (const [y, p] of alt) if (!map[y]?.length && p.length) map[y] = p;
   if (backup) for (const [idx, etf] of Object.entries(PROXY)) if (!map[idx]?.length && map[etf]?.length) { const p = extendWithEtf(backup.yahoo[idx] ?? [], map[etf]); if (p.length) map[idx] = p; }
-  const raw: Raw = { fetchedAt: now.toISOString(), fred: Object.fromEntries(fred), yahoo: map, cli, releases };
+  const fredMap: Record<string, Point[]> = Object.fromEntries(fred);
+  if (fredMap.DFEDTARU?.length) fredMap.DFEDTARU = await withFedDecision(fredMap.DFEDTARU, today, [...FOMC_FALLBACK, ...(releases.fomc ?? [])], u => get(u, 8_000, 2));
+  const raw: Raw = { fetchedAt: now.toISOString(), fred: fredMap, yahoo: map, cli, releases };
   return { raw, ok: fredOk + yahooOk + altOk + (cli.G7.length ? 1 : 0), total: FRED_SERIES.length + YAHOO_SERIES.length + 1, fredOk, yahooOk, cliOk: cli.G7.length > 0, altOk, via };
+}
+
+/** «4 to 4-1/4 percent» → 4,25. Rango objetivo de la Fed en el comunicado del FOMC; null si no aparece. */
+export function parseFedTarget(html: string): { lower: number; upper: number } | null {
+  const num = (t: string) => { const m = /^(\d+)(?:-(\d)\/(\d))?$/.exec(t.trim()); return m ? Number(m[1]) + (m[2] ? Number(m[2]) / Number(m[3]) : 0) : NaN; };
+  const m = /target range for the federal funds rate (?:by [\d\-\/]+ percentage points? )?(?:at|to) ([\d\-\/]+) to ([\d\-\/]+) percent/i.exec(html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
+  if (!m) return null;
+  const lower = num(m[1]), upper = num(m[2]);
+  return Number.isFinite(lower) && Number.isFinite(upper) && upper > lower && upper - lower <= 0.5 ? { lower, upper } : null;
+}
+
+const addDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+/**
+ * El mismo día de la reunión: FRED no apunta el tipo nuevo hasta que entra en vigor (día siguiente).
+ * Si ya hay comunicado del FOMC y el tipo cambia, se añade con su fecha de entrada en vigor.
+ */
+export async function withFedDecision(fed: Point[], today: string, meetings: string[], fetchText: (url: string) => Promise<string | null>): Promise<Point[]> {
+  const lastP = fed[fed.length - 1];
+  const day = [...new Set(meetings)].filter(d => d <= today && d >= addDay(today, -3)).sort().pop();
+  if (!lastP || !day || lastP.period > day) return fed;
+  const t = parseFedTarget(await fetchText(`https://www.federalreserve.gov/newsevents/pressreleases/monetary${day.replace(/-/g, "")}a.htm`) ?? "");
+  if (!t || t.upper === lastP.value) return fed;
+  return [...fed, { period: addDay(day, 1), value: t.upper }];
 }
 
 /** Completa con la copia de respaldo cualquier serie que no haya llegado. */
 export function mergeRaw(fresh: Raw, backup: Raw): Raw {
   const pick = (a: Point[] | undefined, b: Point[] | undefined) => a && a.length ? a : b ?? [];
   const keys = (x: Record<string, Point[]>, y: Record<string, Point[]>) => [...new Set([...Object.keys(x), ...Object.keys(y)])];
-  return {
+  const out: Raw = {
     fetchedAt: fresh.fetchedAt,
     fred: Object.fromEntries(keys(fresh.fred, backup.fred).map(k => [k, pick(fresh.fred[k], backup.fred[k])])),
     yahoo: Object.fromEntries(keys(fresh.yahoo, backup.yahoo).map(k => [k, pick(fresh.yahoo[k], backup.yahoo[k])])),
     cli: { G7: pick(fresh.cli.G7, backup.cli.G7), G20: pick(fresh.cli.G20, backup.cli.G20), USA: pick(fresh.cli.USA, backup.cli.USA) },
     releases: { ...(backup.releases ?? {}), ...(fresh.releases ?? {}) },
   };
+  out.seen = stampSeen(out, backup, fresh.fetchedAt.slice(0, 10));
+  return out;
+}
+
+/** Series diarias o semanales: su retraso es fijo y corto, no hace falta apuntar cuándo se vieron. */
+const NO_SEEN = new Set(["DGS2", "DGS10", "T10Y2Y", "DFEDTARU", "IC4WSA"]);
+/**
+ * Apunta el día en que aparece por primera vez cada dato mensual o trimestral (lo que no estaba en la copia anterior).
+ * Así «qué ha cambiado desde ayer» usa la fecha real de publicación y no una estimación.
+ */
+export function stampSeen(now: Raw, before: Raw, today: string): Record<string, Record<string, string>> {
+  const seen: Record<string, Record<string, string>> = {};
+  const keep = addDay(today, -240);
+  for (const [k, m] of Object.entries(before.seen ?? {})) seen[k] = Object.fromEntries(Object.entries(m).filter(([, d]) => d >= keep));
+  const mark = (key: string, pts: Point[], old: Point[] | undefined) => {
+    if (!old?.length || !pts.length) return;
+    const had = new Set(old.map(p => p.period));
+    for (const p of pts.slice(-6)) if (!had.has(p.period) && !seen[key]?.[p.period]) (seen[key] ??= {})[p.period] = today;
+  };
+  for (const [k, pts] of Object.entries(now.fred)) if (!NO_SEEN.has(k)) mark(`fred:${k}`, pts, before.fred[k]);
+  for (const k of ["G7", "G20", "USA"] as const) mark(`cli:${k}`, now.cli[k], before.cli[k]);
+  for (const k of Object.keys(seen)) if (!Object.keys(seen[k]).length) delete seen[k];
+  return seen;
 }

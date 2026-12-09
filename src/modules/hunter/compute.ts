@@ -14,6 +14,8 @@ export type Raw = {
   cli: { G7: Point[]; G20: Point[]; USA: Point[] };
   /** Próximas fechas de publicación (calendario de FRED), por clave de RELEASES. */
   releases?: Releases;
+  /** Día en que se vio por primera vez cada dato mensual («fred:CPIAUCSL» / «cli:G7» → periodo → AAAA-MM-DD). */
+  seen?: Record<string, Record<string, string>>;
 };
 export type Breadth = {
   asOf: string; peak: string;
@@ -51,6 +53,8 @@ export type Step = { id: string; label: string; ok: boolean; detail: string; sou
 export type Formulas = { buy: Step[]; buyFilter: Step; buyBoost: Step[]; sell: Step[]; confirm: Step };
 export type Reading = {
   asOf: string; fetchedAt: string; live: boolean;
+  /** Techo del rango objetivo de la Fed (%). */
+  fedRate: number;
   /** live: todo fresco · partial: datos oficiales frescos, algunos precios de respaldo · backup: copia guardada. */
   feed?: "live" | "partial" | "backup";
   /** Fuentes que respondieron en la última descarga. */
@@ -286,7 +290,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       { id: "secbreadth", title: "Amplitud sectorial (sectores en tendencia)", now: `${secNow} de ${SECTORS.length}`, prev: `hace 3 meses ${secHist[8]} · hace 6 meses ${secHist[5]}`, tone: secImpulse ? "bull" : secNow <= 2 ? "bear" : secNow > 6 ? "bull" : "flat", act: "Mensual, al cierre de mes", today: secImpulse ? "Impulso de amplitud sectorial: de 2 o menos a más de 6 sectores en tendencia (M18)." : secNow <= 2 ? "Casi ningún sector en tendencia: zona de la que salen los impulsos." : `${secNow > 6 ? "Participación amplia" : "Participación parcial"}. El impulso llega al pasar de 2 o menos a más de 6.`, info: INFO.secbreadth, spark: [{ v: secHist, c: "--flat" }] },
     ],
     p6: [
-      { id: "spx", title: "S&P 500 frente a sus EMA 50 y 200", now: fmt(sNow, 0), prev: `EMA 50 ${fmt(s50, 0)} · EMA 200 ${fmt(s200, 0)}`, tone: priceTone, act: "Diario", today: `${sNow < s200 ? "Por debajo de las dos medias" : sNow < s50 ? "Por debajo de la EMA 50" : "Por encima de sus medias"}, a ${fmt((sNow / spxMax - 1) * 100, 1, { unit: " %" })} del máximo del ${day(spxMaxDate)}.`, info: INFO.spx, spark: [sp(weekly(spxD).slice(-52), TONE_COLOR[priceTone]), sp(weekly(ema(spxD, 50)).slice(-52), "--muted"), sp(weekly(ema(spxD, 200)).slice(-52), "--warn")] },
+      { id: "spx", title: "SPX (S&P 500) frente a sus EMA 50 y 200", now: fmt(sNow, 0), prev: `EMA 50 ${fmt(s50, 0)} · EMA 200 ${fmt(s200, 0)}`, tone: priceTone, act: "Diario", today: `${sNow < s200 ? "Por debajo de las dos medias" : sNow < s50 ? "Por debajo de la EMA 50" : "Por encima de sus medias"}, a ${fmt((sNow / spxMax - 1) * 100, 1, { unit: " %" })} del máximo del ${day(spxMaxDate)}.`, info: INFO.spx, spark: [sp(weekly(spxD).slice(-52), TONE_COLOR[priceTone]), sp(weekly(ema(spxD, 50)).slice(-52), "--muted"), sp(weekly(ema(spxD, 200)).slice(-52), "--warn")] },
       ...([["ndx", "Nasdaq 100", "^NDX"], ["dji", "Dow Jones", "^DJI"]] as [string, string, string][]).map(([id, title, sym]): Card => { const s = close(sym), v = last(s)?.value ?? NaN, e50 = last(ema(s, 50))?.value ?? NaN, e200 = last(ema(s, 200))?.value ?? NaN, t: CardTone = v < e200 ? "bear" : v < e50 ? "warn" : "bull"; return { id, title: `${title} frente a sus EMA 50 y 200`, now: fmt(v, 0), prev: `EMA 50 ${fmt(e50, 0)} · EMA 200 ${fmt(e200, 0)}`, tone: t, act: "Diario", today: `${v < e200 ? "Por debajo de las dos medias" : v < e50 ? "Por debajo de la EMA 50" : "Por encima de sus medias"}, a ${fmt(fromMax(s), 1, { unit: " %" })} de su máximo de 1 año.`, info: INFO.spx, spark: [sp(weekly(s).slice(-52), TONE_COLOR[t]), sp(weekly(ema(s, 50)).slice(-52), "--muted"), sp(weekly(ema(s, 200)).slice(-52), "--warn")] }; }),
       { id: "sox", title: "SOX · el líder (semiconductores)", now: fmt(soxNow, 0), prev: "nivel clave 10.500", tone: soxNow < 10500 ? "bear" : "bull", act: "Diario", today: `${fmt(fromMax(sox), 0, { unit: " %" })} desde su máximo y ${soxNow < 10500 ? "por debajo" : "por encima"} de 10.500, el nivel que separa manía de mercado bajista.`, info: INFO.sox, spark: [sp(weekly(sox).slice(-52), soxNow < 10500 ? "--bear" : "--bull")], ref: 10500 },
       { id: "s5fi", title: "% de acciones sobre su media de 50", now: `${fmt(breadth.pct50, 0)} %`, prev: `mínimo ${fmt(breadth.pct50Min, 0)} % el ${day(breadth.pct50MinDate)}`, tone: breadth.pct50 >= 90 ? "bull" : breadth.pct50 <= 20 ? "bear" : "flat", act: `Diario · cálculo propio al ${day(breadth.asOf)}`, today: impulseRecent ? `Impulso de 20 a 90 el ${day(impulse![1])} (desde ${day(impulse![0])}). Válido solo si la macro da permiso.` : breadth.pct50 >= 90 ? "En 90: si viene de cerca de 20 en pocas semanas, es un impulso." : `Sin impulso de 20 a 90 en el último año${impulse ? ` (el último, el ${day(impulse[1])})` : ""}.`, info: INFO.s5fi, spark: [{ v: breadth.pct50Daily?.v ?? breadth.pct50Weekly, c: "--flat" }], ref: 90 },
@@ -352,12 +356,12 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   };
 
   const tk = (label: string, sym: string, digits: number, unit = "") => { const s = close(sym); return { label, value: `${fmt(last(s)?.value, digits)}${unit}`, change: change(s, 1) }; };
-  const ticker = [tk("S&P 500", "^GSPC", 0), tk("Nasdaq 100", "^NDX", 0), tk("Dow", "^DJI", 0), tk("VIX", "^VIX", 1),
+  const ticker = [tk("SPX", "^GSPC", 0), tk("Nasdaq 100", "^NDX", 0), tk("Dow", "^DJI", 0), tk("VIX", "^VIX", 1),
     { label: "10 años", value: fmt(last(F("DGS10"))?.value, 2, { unit: " %" }), change: null }, { label: "2 años", value: fmt(y2Now, 2, { unit: " %" }), change: null },
     tk("WTI", "CL=F", 1), tk("Oro", "GC=F", 0), tk("Dólar", "DX-Y.NYB", 1)];
 
   return {
-    asOf, fetchedAt: raw.fetchedAt, live, ticker,
+    asOf, fetchedAt: raw.fetchedAt, live, fedRate: fedNow, ticker,
     regime: { name, toward, body, x: cur.x, y: cur.y, trail, next: { name: nextName, condition: NEXT[name][0], now: NEXT[name][1] }, shifts, pending, events },
     families, verdict: { ...verdict, red, mixed, green, neutral }, sentences: [s1, s2, s3],
     fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, sectors, breadth,

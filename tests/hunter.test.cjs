@@ -202,3 +202,32 @@ test('quadrant changes need 2 consecutive months (M20) and the fourth regime is 
   }
   assert.ok(r.regime.events.every((e, i, a) => i === 0 || a[i - 1].d >= e.d));
 });
+
+test('Fed: the FOMC statement gives the new target range the same day (FRED only adds it once in force)', async () => {
+  const { parseFedTarget, withFedDecision } = require('../.foundation-test-build/modules/hunter/fetch-raw.js');
+  const html = '<p>the Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent.</p>';
+  assert.deepEqual(parseFedTarget(html), { lower: 4, upper: 4.25 });
+  assert.deepEqual(parseFedTarget('decided to maintain the target range for the federal funds rate at 3-3/4 to 4 percent'), { lower: 3.75, upper: 4 });
+  assert.equal(parseFedTarget('nothing here'), null);
+  const fed = [{ period: '2026-12-08', value: 4 }, { period: '2026-12-09', value: 4 }];
+  const got = await withFedDecision(fed, '2026-12-09', ['2026-12-09'], async () => html);
+  assert.deepEqual(got.at(-1), { period: '2026-12-10', value: 4.25 });
+  assert.equal((await withFedDecision(fed, '2026-12-09', ['2026-12-09'], async () => null)).length, 2); // aún sin comunicado
+  assert.equal((await withFedDecision([...fed, { period: '2026-12-10', value: 4.25 }], '2026-12-10', ['2026-12-09'], async () => html)).length, 3); // FRED ya lo tiene
+});
+
+test('what changed since yesterday uses the real publication day, and a Fed move is reported', () => {
+  const { stampSeen } = require('../.foundation-test-build/modules/hunter/fetch-raw.js');
+  const { knownOn, diffReadings } = require('../.foundation-test-build/modules/hunter/evolution.js');
+  const before = { fetchedAt: '', fred: { CPIAUCSL: [{ period: '2026-10-01', value: 1 }] }, yahoo: {}, cli: { G7: [{ period: '2026-10', value: 1 }], G20: [], USA: [] } };
+  const now = { ...before, fred: { CPIAUCSL: [{ period: '2026-10-01', value: 1 }] }, cli: { G7: [{ period: '2026-10', value: 1 }, { period: '2026-11', value: 2 }], G20: [], USA: [] } };
+  const seen = stampSeen(now, before, '2026-12-07');
+  assert.deepEqual(seen, { 'cli:G7': { '2026-11': '2026-12-07' } });
+  const raw = { ...now, seen };
+  assert.equal(knownOn(raw, '2026-12-06').cli.G7.length, 1);
+  assert.equal(knownOn(raw, '2026-12-08').cli.G7.length, 2); // ya se conocía el 8 (antes se suponían 40 días: el 11)
+  const r = computeReading(baseline, breadth, false);
+  const ch = diffReadings({ ...r, fedRate: 4 }, { ...r, fedRate: 4.25 });
+  assert.deepEqual(ch.find(c => c.kind === 'event'), { kind: 'event', label: 'La Fed sube los tipos', from: '3,75–4,00 %', to: '4,00–4,25 %', effect: 'bear' });
+  assert.ok(diffReadings(r, r).every(c => !/se cumplía|deja de cumplirse/.test(c.from + c.to)));
+});
