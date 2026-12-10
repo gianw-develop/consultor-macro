@@ -236,7 +236,8 @@ test('M04: on 3 Dec 2026 (Gregory sold US100/US500/US30) the radar must not say 
   const { knownOn, breadthOn } = require('../.foundation-test-build/modules/hunter/evolution.js');
   const r = computeReading(knownOn(baseline, '2026-12-03'), breadthOn(breadth, '2026-12-03'), true);
   assert.equal(r.lead.side, 'bear');
-  assert.ok(r.lead.bear.length >= 3 && r.lead.bear.length - r.lead.bull.length >= 3);
+  assert.ok(r.lead.bear.length >= 3 && r.lead.bear.length > r.lead.bull.length);
+  assert.ok(!r.lead.bear.concat(r.lead.bull).some(v => v.id === 'mich' || v.id === 'sox')); // no son adelantados del método
   assert.equal(r.lead.price, 'bear');
   assert.equal(r.verdict.label, 'Sesgo bajista');
   assert.match(r.verdict.sub, /vender rebotes|zona de venta/);

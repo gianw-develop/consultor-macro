@@ -38,7 +38,7 @@ function LeadPanel({ r }: { r: Reading }) {
   </div>;
   return <div style={{ display: "grid", gap: 10 }}>
     <div className="h-row" data-balance="300">{col(L.bear, "bear", "Adelantados en contra")}{col(L.bull, "bull", "Adelantados a favor")}</div>
-    <p className="muted" style={{ fontSize: 13 }}>Regla del M04: Gregory exige al menos 3 indicadores alineados. Con 3 o más hacia un lado (y 3 más que hacia el otro) hay sesgo; el precio decide cuándo actuar: {L.priceNote}. Validado con marzo–diciembre de 2026: las 5 veces que adelantados y precio coincidieron acertaron la dirección (muestra pequeña).</p>
+    <p className="muted" style={{ fontSize: 13 }}>Regla del M04: Gregory exige al menos 3 indicadores alineados. Con 3 o más hacia un lado, y más que hacia el otro, hay sesgo; el precio decide cuándo actuar: {L.priceNote}. Validado de marzo a diciembre de 2026: de las 8 compras con adelantados y precio de acuerdo, 7 subían a 20 días; las 2 ventas de noviembre llegaron a −10,4 % y −7,7 %. Muestra pequeña.</p>
   </div>;
 }
 

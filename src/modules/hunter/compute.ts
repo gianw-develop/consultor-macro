@@ -375,18 +375,17 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     vote("curve", "Curva 10 años − 2 años", curveNow <= 0.25 && curveNow < curve3 ? "bear" : null, `${fmt(curveNow, 2, { sign: true })}, hace 3 meses ${fmt(curve3, 2, { sign: true })}`, "M05"),
     vote("clig7", "CLI del G7", g7s > 0 ? "bull" : "bear", g7s > 0 ? "sube" : g7s === 0 ? "plano: deja de crecer" : "cae", "M03 · M20"),
     byTone("permit", "Permisos de construcción", "vivienda, el primer sector que nota los tipos", "M03"),
-    byTone("mich", "Confianza del consumidor", "Universidad de Michigan", "M03 · M08"),
     byTone("claims", "Subsidios por desempleo", "media de 4 semanas", "M03 · M04"),
     byTone("m1", "M1 real", "liquidez real en 6 meses", "M02"),
     byTone("roc12", "XLY/XLP a 12 meses", "consumo de lujo frente a básico", "M16 · M20"),
-    byTone("sox", "SOX, el líder", "semiconductores", "M18"),
   ];
   const strip = (v: typeof votes[number]): LeadVote => ({ id: v.id, label: v.label, detail: v.detail, source: v.source });
   const bearV = votes.filter(v => v.side === "bear").map(strip), bullV = votes.filter(v => v.side === "bull").map(strip);
   const ndxT = toneOf("ndx"), spxT = toneOf("spx");
   const price: Lead["price"] = ndxT === "bear" || spxT === "bear" ? "bear" : ndxT === "bull" && spxT === "bull" ? "bull" : "flat";
   const priceNote = price === "bear" ? `${ndxT === "bear" ? "el Nasdaq" : "el S&P"} está bajo sus medias` : price === "bull" ? "los índices están sobre sus medias" : "precio entre medias";
-  const side: Lead["side"] = bearV.length >= 3 && bearV.length - bullV.length >= 3 ? "bear" : bullV.length >= 3 && bullV.length - bearV.length >= 3 ? "bull" : null;
+  // M04: al menos 3 alineados hacia un lado y más que hacia el otro (validado mar–dic 2026 frente a márgenes de 2 y 3).
+  const side: Lead["side"] = bearV.length >= 3 && bearV.length > bullV.length ? "bear" : bullV.length >= 3 && bullV.length > bearV.length ? "bull" : null;
   // Divergencia macro-precio (M04): el precio rebota y los adelantados siguen en contra (o al revés).
   const ndxD = Y("^NDX"), ndxNow = last(ndxD)?.value ?? NaN, ndxM = tail(ndxD, 22).map(p => p.value);
   const ndxLow = Math.min(...ndxM), ndxHigh = Math.max(...ndxM);
