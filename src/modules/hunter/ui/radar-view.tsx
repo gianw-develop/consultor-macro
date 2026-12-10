@@ -30,6 +30,18 @@ function InfoCard({ c }: { c: Card }) {
 
 const shortDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
 
+/** M04: adelantados uno a uno, a favor y en contra, con la regla de los 3 alineados. */
+function LeadPanel({ r }: { r: Reading }) {
+  const L = r.lead, col = (list: Reading["lead"]["bear"], tone: "bear" | "bull", title: string) => <div className="h-panel">
+    <h3 style={{ fontSize: 15, color: `var(--${tone})` }}>{title} · {list.length}</h3>
+    {list.length ? <ul className="h-chg">{list.map(v => <li key={v.id} className={tone}><b>{v.label}</b> <span className="muted">{v.detail} · {v.source}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>Ninguno.</p>}
+  </div>;
+  return <div style={{ display: "grid", gap: 10 }}>
+    <div className="h-row" data-balance="300">{col(L.bear, "bear", "Adelantados en contra")}{col(L.bull, "bull", "Adelantados a favor")}</div>
+    <p className="muted" style={{ fontSize: 13 }}>Regla del M04: Gregory exige al menos 3 indicadores alineados. Con 3 o más hacia un lado (y 3 más que hacia el otro) hay sesgo; el precio decide cuándo actuar: {L.priceNote}. Validado con marzo–diciembre de 2026: las 5 veces que adelantados y precio coincidieron acertaron la dirección (muestra pequeña).</p>
+  </div>;
+}
+
 function ChangeList({ list, empty }: { list: Change[]; empty: string }) {
   return list.length ? <ul className="h-chg">{list.map((c, i) => <li key={i} className={c.effect}><b>{c.label}</b> <span className="muted">{c.from ? `${c.from} → ${c.to}` : c.to}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>{empty}</p>;
 }
@@ -113,7 +125,9 @@ export function RadarView({ r }: { r: Reading }) {
             <div className="h-meter" aria-label={`${r.verdict.red} familias en contra, ${r.verdict.mixed} en alerta, ${r.verdict.green} a favor, ${r.verdict.neutral} neutrales`}>
               {(["red", "mixed", "green", "neutral"] as const).flatMap(t => r.families.filter(f => f.tone === t).map(f => <span key={f.id} className={t} title={f.name} />))}
             </div>
-            <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>{r.verdict.red} de 7 en contra · umbral de anticipación: 5 con el CLI del G7</p>
+            <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>Adelantados: <b style={{ color: "var(--bear)" }}>{r.lead.bear.length} en contra</b> · <b style={{ color: "var(--bull)" }}>{r.lead.bull.length} a favor</b> · precio: {r.lead.priceNote} · familias: {r.verdict.red} de 7 en contra</p>
+            {r.lead.against && <p className="h-today" style={{ color: `var(--${r.lead.side === "bear" ? "bear" : "bull"})`, fontSize: 14 }}>{r.lead.against}</p>}
+            {r.lead.fedNext && <p style={{ fontSize: 14 }}><b>Próxima Fed · {shortDate(r.lead.fedNext.date)}:</b> {r.lead.fedNext.text}.</p>}
             <p className="mono" style={{ fontSize: 12 }}><Link href="/annienexus/cerebro" style={{ color: "var(--amber)" }}>Ver la tesis en el cerebro →</Link></p>
           </div>
           <div className="h-row" data-balance="150">
@@ -230,7 +244,7 @@ export function RadarView({ r }: { r: Reading }) {
 
       <Stop id="p7" n={7} eyebrow="El recuento" title="El recuento: ¿hay tendencia para cazar?" take={r.takes.p7} next={["p8", "qué viene"]}>
         <div className="h-answer"><span className="lbl">Veredicto</span><p className="big"><span className={`h-pill ${r.verdict.tone}`}>{r.verdict.label}</span> {r.verdict.sub && <span className="h-pill warn">{r.verdict.sub}</span>}</p>
-          <p>No hay combinación fija: contamos cuántas familias empujan a cada lado. Hoy {r.verdict.red} de 7 están en contra.</p></div>
+          <p>Primero mandan los adelantados (M04: 3 o más alineados); luego, la confirmación completa del M20. Hoy {r.lead.bear.length} adelantados en contra y {r.lead.bull.length} a favor; {r.verdict.red} de 7 familias en contra.</p></div>
         <div className="h-row h-tally" data-balance="140">
           <div><b style={{ color: "var(--bear)" }}>{r.verdict.red}</b><span className="muted">en contra</span></div>
           <div><b style={{ color: "var(--warn)" }}>{r.verdict.mixed}</b><span className="muted">en alerta</span></div>
@@ -251,8 +265,8 @@ export function RadarView({ r }: { r: Reading }) {
           </div>
         </div>
         <p className="muted" style={{ fontSize: 13 }}>Ninguna fórmula es una orden automática: dicen hacia dónde hay tesis y cuánta confirmación tiene. Cómo entrar: anticipada (gira la macro, tamaño pequeño) y confirmada (acompañan la rotación y el precio). Cada tesis lleva escrito el dato que la invalida.</p>
-        <div className="h-panel"><h3 style={{ fontSize: 15 }}>Umbral de anticipación AWNexus</h3>
-          <p><b className="mono">{r.verdict.red} de 7</b> familias en contra. Con 5 de 7 y el CLI del G7 entre ellas (el indicador de más peso), hay base para anticiparse a una tendencia bajista. Regla del CLI: un primer mes sin crecer es la alerta; un segundo mes cayendo, la confirmación.</p></div>
+        <h3 style={{ fontSize: 17, marginTop: 8 }}>Los adelantados, uno a uno (M04)</h3>
+        <LeadPanel r={r} />
         <div className="h-panel"><h3 style={{ fontSize: 15 }}>Qué cambiaría la lectura</h3>
           <p><span className="h-pill bear">Hacia bajista confirmada</span></p>
           <ul className="h-plain">

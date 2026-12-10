@@ -25,11 +25,16 @@ if (live.yahooOk + live.altOk < 15) alerts.push(`⚠ Solo llegan ${live.yahooOk 
 if ((Date.now() - Date.parse(backup.fetchedAt)) / 36e5 > 80) alerts.push(`⚠ La copia de respaldo es del ${backup.fetchedAt.slice(0, 10)}: la actualización nocturna lleva días sin hacerse.`);
 
 const day = d => new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const line = c => `${c.effect === "bull" ? "+" : "−"} ${c.label}: ${c.from} → ${c.to}`;
+const line = c => `${c.effect === "bull" ? "+" : "−"} ${c.label}: ${c.from ? `${c.from} → ${c.to}` : c.to}`;
 const out = [];
 if (alerts.length) out.push("ALERTAS", ...alerts, "");
 out.push(`RADAR CAZADOR · cierre del ${day(r.asOf)}`);
 out.push(`Veredicto: ${r.verdict.label}${r.verdict.sub ? ` (${r.verdict.sub})` : ""} · ${r.verdict.red} en contra, ${r.verdict.mixed} en alerta, ${r.verdict.green} a favor, ${r.verdict.neutral} neutral`);
+out.push(`Adelantados (M04): ${r.lead.bear.length} en contra · ${r.lead.bull.length} a favor · precio: ${r.lead.priceNote}`);
+if (r.lead.bear.length) out.push(`  En contra: ${r.lead.bear.map(v => v.label).join(", ")}`);
+if (r.lead.bull.length) out.push(`  A favor: ${r.lead.bull.map(v => v.label).join(", ")}`);
+if (r.lead.against) out.push(`>> ${r.lead.against}`);
+if (r.lead.fedNext) out.push(`Próxima Fed (${day(r.lead.fedNext.date)}): ${r.lead.fedNext.text}.`);
 out.push(`Régimen: ${r.regime.name}${r.regime.toward ? `, desplazándose hacia ${r.regime.toward}` : ""}`);
 const d = e.daily;
 out.push("", `DESDE LA SESIÓN ANTERIOR (${day(d.since)})`);

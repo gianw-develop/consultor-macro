@@ -35,7 +35,7 @@ export function CerebroView({ r }: { r: Reading }) {
           <b>{r.regime.name}{r.regime.toward ? ` → ${r.regime.toward}` : ""}</b>
           <p className="big"><span className={`h-pill ${r.verdict.tone}`}>{r.verdict.label}</span> {r.verdict.sub && <span className="h-pill warn">{r.verdict.sub}</span>}</p>
           <div className="h-meter">{(["red", "mixed", "green", "neutral"] as const).flatMap(t => r.families.filter(f => f.tone === t).map(f => <span key={f.id} className={t} title={f.name} />))}</div>
-          <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>{r.verdict.red} de 7 en contra · umbral: 5 con el CLI del G7</p>
+          <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>Adelantados: {r.lead.bear.length} en contra · {r.lead.bull.length} a favor · familias {r.verdict.red} de 7 en contra</p>
         </div>
         <div className="h-panel"><span className="eyebrow">Nuestra tesis</span>{r.sentences.map((s, i) => <p key={i}>{s}</p>)}</div>
         <div className="h-panel"><span className="eyebrow">Régimen · últimos 12 meses</span><Quadrant regime={r.regime} compact /></div>

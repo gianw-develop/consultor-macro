@@ -231,3 +231,14 @@ test('what changed since yesterday uses the real publication day, and a Fed move
   assert.deepEqual(ch.find(c => c.kind === 'event'), { kind: 'event', label: 'La Fed sube los tipos', from: '3,75–4,00 %', to: '4,00–4,25 %', effect: 'bear' });
   assert.ok(diffReadings(r, r).every(c => !/se cumplía|deja de cumplirse/.test(c.from + c.to)));
 });
+
+test('M04: on 3 Dec 2026 (Gregory sold US100/US500/US30) the radar must not say «wait»: 3+ leading indicators against + price', () => {
+  const { knownOn, breadthOn } = require('../.foundation-test-build/modules/hunter/evolution.js');
+  const r = computeReading(knownOn(baseline, '2026-12-03'), breadthOn(breadth, '2026-12-03'), true);
+  assert.equal(r.lead.side, 'bear');
+  assert.ok(r.lead.bear.length >= 3 && r.lead.bear.length - r.lead.bull.length >= 3);
+  assert.equal(r.lead.price, 'bear');
+  assert.equal(r.verdict.label, 'Sesgo bajista');
+  assert.match(r.verdict.sub, /vender rebotes|zona de venta/);
+  assert.ok(r.lead.bear.some(v => v.id === 'y2')); // el 2 años ya descontaba la subida del 9-dic
+});

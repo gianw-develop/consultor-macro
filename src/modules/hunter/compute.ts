@@ -3,7 +3,7 @@
  * (7 familias, régimen, veredicto, tarjetas). Puro y determinista: mismas series → misma lectura.
  */
 import { INFO, type Info, type AgendaItem } from "./content";
-import { buildAgenda, type Releases } from "./agenda";
+import { FOMC_FALLBACK, buildAgenda, type Releases } from "./agenda";
 import type { Evolution } from "./evolution";
 import { at, change, delta, ema, fmt, last, monthEnd, ratio, roc, sma, tail, toMonthly, weekly, yoyMonthly, type Point } from "./math";
 
@@ -51,6 +51,14 @@ export type Family = { id: string; name: string; tone: FamilyTone; note: string;
 /** Paso de una fórmula del método: cumplido o no, con el dato que lo explica. */
 export type Step = { id: string; label: string; ok: boolean; detail: string; source: string };
 export type Formulas = { buy: Step[]; buyFilter: Step; buyBoost: Step[]; sell: Step[]; confirm: Step };
+export type LeadVote = { id: string; label: string; detail: string; source: string };
+export type Lead = {
+  bear: LeadVote[]; bull: LeadVote[]; price: "bear" | "bull" | "flat"; priceNote: string; side: "bear" | "bull" | null;
+  /** Rebote (o caída) del precio que los adelantados no acompañan: la zona para entrar a favor de la tesis (M04). */
+  against: string | null;
+  /** Próxima reunión de la Fed y lo que descuenta el bono a 2 años (M07 · M13). */
+  fedNext: { date: string; text: string } | null;
+};
 export type Reading = {
   asOf: string; fetchedAt: string; live: boolean;
   /** Techo del rango objetivo de la Fed (%). */
@@ -72,6 +80,8 @@ export type Reading = {
   };
   families: Family[];
   verdict: { label: string; tone: CardTone; sub: string | null; red: number; mixed: number; green: number; neutral: number };
+  /** M04: los indicadores adelantados, uno a uno, y el precio como confirmación. Con 3 o más alineados se actúa. */
+  lead: Lead;
   sentences: string[];
   fed: { label: string; text: string };
   /** p3c: coincidentes con tarjeta (empleo, M04). */
@@ -203,7 +213,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const count = (t: FamilyTone) => families.filter(f => f.tone === t).length;
   const red = count("red"), mixed = count("mixed"), green = count("green"), neutral = count("neutral");
   const growthRed = families[1].tone === "red", growthGreen = families[1].tone === "green";
-  const verdict = red >= 5 && growthRed ? { label: "Tendencia bajista confirmada", tone: "bear" as CardTone, sub: null }
+  let verdict = red >= 5 && growthRed ? { label: "Tendencia bajista confirmada", tone: "bear" as CardTone, sub: null }
     : red >= 4 ? { label: "Sesgo bajista", tone: "bear" as CardTone, sub: "Sin confirmar" }
     : green >= 5 && growthGreen ? { label: "Tendencia alcista confirmada", tone: "bull" as CardTone, sub: null }
     : green >= 4 ? { label: "Sesgo alcista", tone: "bull" as CardTone, sub: "Sin confirmar" }
@@ -251,7 +261,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const s1 = `${name === "Boom inflacionario" ? "La economía de EE. UU. sigue creciendo, pero la inflación está por encima de su tendencia" : name === "Boom desinflacionario" ? "La economía crece y la inflación baja: el mejor entorno para la bolsa" : name === "Estanflación" ? "La inflación sigue alta mientras el crecimiento se frena" : "La economía y la inflación se enfrían a la vez"}, y ${fedLine}.`;
   const s2 = sectorsTone === "bear" ? `El mercado lo descuenta: el dinero se refugia en lo defensivo${breadth.spx < 0 && breadth.ew > 0 ? " y caen los gigantes, aunque el resto del mercado aguanta" : ""}${priceTone === "bear" ? "; el S&P sigue por debajo de sus medias" : ""}.`
     : sectorsTone === "bull" ? "El dinero apuesta por la economía: lideran los sectores cíclicos." : "Los sectores no muestran todavía una dirección clara.";
-  const s3 = verdict.label === "Sesgo bajista" ? `Sesgo bajista, todavía sin confirmar: ${growthRed ? "falta la confirmación del precio" : "faltan que el CLI del G7 gire a la baja y que los subsidios por desempleo suban"}.`
+  let s3 = verdict.label === "Sesgo bajista" ? `Sesgo bajista, todavía sin confirmar: ${growthRed ? "falta la confirmación del precio" : "faltan que el CLI del G7 gire a la baja y que los subsidios por desempleo suban"}.`
     : verdict.label === "Sesgo alcista" ? "Sesgo alcista, todavía sin confirmar: falta que el crecimiento y la amplitud lo acompañen."
     : verdict.label.includes("confirmada") ? `${verdict.label}: las familias de más peso ya acompañan.` : "Sin tendencia clara: las familias se contradicen; mejor esperar.";
 
@@ -355,6 +365,46 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     confirm: { id: "s-10", label: "Confirmación total: XLY/XLP y XLF/XLP tocan −10 (ROC 5 semanal)", ok: total, detail: `XLY/XLP ${fmt(lastI, 1)} · XLF/XLP ${fmt(lastF, 1)}${partial && !total ? ` · alerta parcial: uno llegó a −10 en las últimas 8 semanas (XLY ${fmt(minI, 1)}, XLF ${fmt(minF, 1)})` : ""}. Casi −10 no cuenta.`, source: "M17 · M18" },
   };
 
+  // ── M04: adelantados uno a uno (Gregory exige al menos 3 alineados) y el precio como confirmación ──
+  const allCards = Object.values(cards).flat(), toneOf = (id: string) => allCards.find(c => c.id === id)?.tone;
+  const vote = (id: string, label: string, side: "bear" | "bull" | null, detail: string, source: string) => ({ id, label, side, detail, source });
+  const byTone = (id: string, label: string, detail: string, source: string) => { const t = toneOf(id); return vote(id, label, t === "bear" ? "bear" : t === "bull" ? "bull" : null, detail, source); };
+  const votes = [
+    vote("cpi", "Inflación", cpiAbove && cpiRising ? "bear" : !cpiAbove ? "bull" : null, `IPC ${fmt(cpiNow, 2, { unit: " %" })} ${cpiAbove ? "sobre" : "bajo"} su EMA 10${cpiAbove ? (cpiRising ? " y subiendo" : " pero frenando") : ""}`, "M20"),
+    vote("y2", "Bono a 2 años frente a la Fed", gap > 0.25 ? "bear" : gap < -0.25 ? "bull" : null, gap > 0.25 ? `descuenta unas ${Math.max(1, Math.round(gap / 0.25))} subidas de la Fed` : gap < -0.25 ? `descuenta unas ${Math.max(1, Math.round(-gap / 0.25))} bajadas` : "sin cambios esperados", "M07 · M13"),
+    vote("curve", "Curva 10 años − 2 años", curveNow <= 0.25 && curveNow < curve3 ? "bear" : null, `${fmt(curveNow, 2, { sign: true })}, hace 3 meses ${fmt(curve3, 2, { sign: true })}`, "M05"),
+    vote("clig7", "CLI del G7", g7s > 0 ? "bull" : "bear", g7s > 0 ? "sube" : g7s === 0 ? "plano: deja de crecer" : "cae", "M03 · M20"),
+    byTone("permit", "Permisos de construcción", "vivienda, el primer sector que nota los tipos", "M03"),
+    byTone("mich", "Confianza del consumidor", "Universidad de Michigan", "M03 · M08"),
+    byTone("claims", "Subsidios por desempleo", "media de 4 semanas", "M03 · M04"),
+    byTone("m1", "M1 real", "liquidez real en 6 meses", "M02"),
+    byTone("roc12", "XLY/XLP a 12 meses", "consumo de lujo frente a básico", "M16 · M20"),
+    byTone("sox", "SOX, el líder", "semiconductores", "M18"),
+  ];
+  const strip = (v: typeof votes[number]): LeadVote => ({ id: v.id, label: v.label, detail: v.detail, source: v.source });
+  const bearV = votes.filter(v => v.side === "bear").map(strip), bullV = votes.filter(v => v.side === "bull").map(strip);
+  const ndxT = toneOf("ndx"), spxT = toneOf("spx");
+  const price: Lead["price"] = ndxT === "bear" || spxT === "bear" ? "bear" : ndxT === "bull" && spxT === "bull" ? "bull" : "flat";
+  const priceNote = price === "bear" ? `${ndxT === "bear" ? "el Nasdaq" : "el S&P"} está bajo sus medias` : price === "bull" ? "los índices están sobre sus medias" : "precio entre medias";
+  const side: Lead["side"] = bearV.length >= 3 && bearV.length - bullV.length >= 3 ? "bear" : bullV.length >= 3 && bullV.length - bearV.length >= 3 ? "bull" : null;
+  // Divergencia macro-precio (M04): el precio rebota y los adelantados siguen en contra (o al revés).
+  const ndxD = Y("^NDX"), ndxNow = last(ndxD)?.value ?? NaN, ndxM = tail(ndxD, 22).map(p => p.value);
+  const ndxLow = Math.min(...ndxM), ndxHigh = Math.max(...ndxM);
+  const against = side === "bear" && ndxNow / ndxLow - 1 >= 0.04 ? `Rebote sin macro: el Nasdaq sube ${fmt((ndxNow / ndxLow - 1) * 100, 1)} % desde su mínimo del mes y los adelantados no lo acompañan. Zona de venta mientras no cierre sobre sus medias.`
+    : side === "bull" && 1 - ndxNow / ndxHigh >= 0.04 ? `Caída sin macro: el Nasdaq cede ${fmt((1 - ndxNow / ndxHigh) * 100, 1)} % desde su máximo del mes y los adelantados siguen a favor. Zona de compra mientras aguante sus medias.`
+    : null;
+  const nextFomc = [...(raw.releases?.fomc ?? []), ...FOMC_FALLBACK].filter(d => d >= asOf).sort()[0];
+  const fedNext = nextFomc ? { date: nextFomc, text: gap > 0.25 ? `el bono a 2 años descuenta subida (unas ${Math.max(1, Math.round(gap / 0.25))} de 25 pb en total)` : gap < -0.25 ? `el bono a 2 años descuenta bajada (unas ${Math.max(1, Math.round(-gap / 0.25))} de 25 pb)` : "el bono a 2 años no descuenta cambios" } : null;
+  const lead: Lead = { bear: bearV, bull: bullV, price, priceNote, side, against, fedNext };
+  // El veredicto: confirmado (familias o M20) > anticipado por adelantados (M04) > familias > esperar.
+  const m20Bear = formulas.sell.every(x => x.ok) && formulas.confirm.ok;
+  if (!verdict.label.includes("confirmada")) {
+    if (m20Bear) verdict = { label: "Tendencia bajista confirmada", tone: "bear", sub: "M20: 3 señales y −10" };
+    else if (side === "bear") verdict = { label: "Sesgo bajista", tone: "bear", sub: price === "bear" ? (against ? "Rebote sin macro: zona de venta" : "Adelantados y precio: vender rebotes") : "Adelantados en contra; falta el precio" };
+    else if (side === "bull") verdict = { label: "Sesgo alcista", tone: "bull", sub: price === "bull" ? "Adelantados y precio: comprar retrocesos" : "Adelantados a favor; falta el precio" };
+  }
+  if (side) s3 = `${side === "bear" ? "Sesgo bajista" : "Sesgo alcista"} anticipado (M04): ${(side === "bear" ? bearV : bullV).length} de ${votes.length} adelantados ${side === "bear" ? "en contra" : "a favor"} frente a ${(side === "bear" ? bullV : bearV).length} ${side === "bear" ? "a favor" : "en contra"}, y ${priceNote}.`;
+
   const tk = (label: string, sym: string, digits: number, unit = "") => { const s = close(sym); return { label, value: `${fmt(last(s)?.value, digits)}${unit}`, change: change(s, 1) }; };
   const ticker = [tk("SPX", "^GSPC", 0), tk("Nasdaq 100", "^NDX", 0), tk("Dow", "^DJI", 0), tk("VIX", "^VIX", 1),
     { label: "10 años", value: fmt(last(F("DGS10"))?.value, 2, { unit: " %" }), change: null }, { label: "2 años", value: fmt(y2Now, 2, { unit: " %" }), change: null },
@@ -363,7 +413,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   return {
     asOf, fetchedAt: raw.fetchedAt, live, fedRate: fedNow, ticker,
     regime: { name, toward, body, x: cur.x, y: cur.y, trail, next: { name: nextName, condition: NEXT[name][0], now: NEXT[name][1] }, shifts, pending, events },
-    families, verdict: { ...verdict, red, mixed, green, neutral }, sentences: [s1, s2, s3],
+    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, sentences: [s1, s2, s3],
     fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, sectors, breadth,
     agenda, answers, takes,
   };
