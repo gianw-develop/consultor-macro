@@ -55,7 +55,10 @@ export type LeadVote = { id: string; label: string; detail: string; source: stri
 /** M03: fase del ciclo por el nivel del CLI del G7 frente a 100 y su dirección. */
 export type Phase = { n: 1 | 2 | 3 | 4; name: string; level: number; state: string; favors: string; peak: boolean };
 export type Lead = {
-  bear: LeadVote[]; bull: LeadVote[]; price: "bear" | "bull" | "flat"; priceNote: string; side: "bear" | "bull" | null;
+  bear: LeadVote[]; bull: LeadVote[];
+  /** Adelantados sin voto hoy (ni a favor ni en contra). */
+  neutral: LeadVote[];
+  price: "bear" | "bull" | "flat"; priceNote: string; side: "bear" | "bull" | null;
   /** Rebote (o caída) del precio que los adelantados no acompañan: la zona para entrar a favor de la tesis (M04). */
   against: string | null;
   /** Próxima reunión de la Fed y lo que descuenta el bono a 2 años (M07 · M13). */
@@ -383,7 +386,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     byTone("roc12", "XLY/XLP a 12 meses", "consumo de lujo frente a básico", "M16 · M20"),
   ];
   const strip = (v: typeof votes[number]): LeadVote => ({ id: v.id, label: v.label, detail: v.detail, source: v.source });
-  const bearV = votes.filter(v => v.side === "bear").map(strip), bullV = votes.filter(v => v.side === "bull").map(strip);
+  const bearV = votes.filter(v => v.side === "bear").map(strip), bullV = votes.filter(v => v.side === "bull").map(strip), neutralV = votes.filter(v => !v.side).map(strip);
   const ndxT = toneOf("ndx"), spxT = toneOf("spx");
   const price: Lead["price"] = ndxT === "bear" || spxT === "bear" ? "bear" : ndxT === "bull" && spxT === "bull" ? "bull" : "flat";
   const priceNote = price === "bear" ? `${ndxT === "bear" ? "el Nasdaq" : "el S&P"} está bajo sus medias` : price === "bull" ? "los índices están sobre sus medias" : "precio entre medias";
@@ -397,7 +400,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     : null;
   const nextFomc = [...(raw.releases?.fomc ?? []), ...FOMC_FALLBACK].filter(d => d >= asOf).sort()[0];
   const fedNext = nextFomc ? { date: nextFomc, text: gap > 0.25 ? `el bono a 2 años descuenta subida (unas ${Math.max(1, Math.round(gap / 0.25))} de 25 pb en total)` : gap < -0.25 ? `el bono a 2 años descuenta bajada (unas ${Math.max(1, Math.round(-gap / 0.25))} de 25 pb)` : "el bono a 2 años no descuenta cambios" } : null;
-  const lead: Lead = { bear: bearV, bull: bullV, price, priceNote, side, against, fedNext };
+  const lead: Lead = { bear: bearV, bull: bullV, neutral: neutralV, price, priceNote, side, against, fedNext };
   // ── M03: fase del ciclo (nivel del CLI del G7 frente a 100 y su dirección) ──
   const g7Now = last(g7)?.value ?? NaN, steps3 = [1, 2, 3].map(k => (g7[g7.length - k]?.value ?? NaN) - (g7[g7.length - k - 1]?.value ?? NaN));
   const slowing = g7s > 0 && steps3[0] < steps3[1] && steps3[1] < steps3[2];

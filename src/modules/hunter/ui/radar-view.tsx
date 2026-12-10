@@ -4,6 +4,7 @@ import type { Change } from "../evolution";
 import { fmt } from "../math";
 import { Bars, Quadrant, Sparkline } from "./charts";
 import { Balance } from "./balance";
+import { LeadMeter } from "./lead-meter";
 import { INFO } from "../content";
 import "./hunter.css";
 
@@ -122,10 +123,7 @@ export function RadarView({ r }: { r: Reading }) {
           <div className="h-answer">
             <span className="lbl">Veredicto del radar</span>
             <p className="big"><span className={`h-pill ${r.verdict.tone}`}>{r.verdict.label}</span> {r.verdict.sub && <span className="h-pill warn">{r.verdict.sub}</span>}</p>
-            <div className="h-meter" aria-label={`${r.verdict.red} familias en contra, ${r.verdict.mixed} en alerta, ${r.verdict.green} a favor, ${r.verdict.neutral} neutrales`}>
-              {(["red", "mixed", "green", "neutral"] as const).flatMap(t => r.families.filter(f => f.tone === t).map(f => <span key={f.id} className={t} title={f.name} />))}
-            </div>
-            <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>Adelantados: <b style={{ color: "var(--bear)" }}>{r.lead.bear.length} en contra</b> · <b style={{ color: "var(--bull)" }}>{r.lead.bull.length} a favor</b> · precio: {r.lead.priceNote} · familias: {r.verdict.red} de 7 en contra</p>
+            <LeadMeter r={r} />
             {r.lead.against && <p className="h-today" style={{ color: `var(--${r.lead.side === "bear" ? "bear" : "bull"})`, fontSize: 14 }}>{r.lead.against}</p>}
             <p style={{ fontSize: 14 }}><b>Fase del ciclo (M03) · {r.phase.n} de 4: {r.phase.name}.</b> CLI del G7 en {fmt(r.phase.level, 2)}, {r.phase.state}. <span className="muted">Favorece: {r.phase.favors}.</span></p>
             {r.lead.fedNext && <p style={{ fontSize: 14 }}><b>Próxima Fed · {shortDate(r.lead.fedNext.date)}:</b> {r.lead.fedNext.text}.</p>}

@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import type { Card, Reading } from "../compute";
 import { Quadrant } from "./charts";
+import { LeadMeter } from "./lead-meter";
 import "./hunter.css";
 
 const BrainScene = dynamic(() => import("../../annienexus/brain-scene").then(m => m.BrainScene), { ssr: false, loading: () => <div className="brain-canvas-wrap"><p className="canvas-status">Preparando cerebro 3D…</p></div> });
@@ -24,7 +25,10 @@ const CARDS: Record<string, (r: Reading) => Card[]> = {
 export function CerebroView({ r }: { r: Reading }) {
   const [selected, setSelected] = useState("inflation");
   const fam = r.families.find(f => f.id === selected)!;
-  const visual = useMemo(() => ({ body: r.regime.body, veins: [...ORDER.map(id => r.families.find(f => f.id === id)!.tone), "neutral" as const] }), [r]);
+  // Color del cuerpo: el cuadrante matizado por el veredicto. Amarillo + sesgo bajista = naranja; alta convicción o cuadrante rojo = rojo.
+  const bodyColor = r.verdict.tone === "bear" ? (r.regime.body === "red" || r.verdict.label.includes("alta convicción") || r.verdict.label.includes("confirmada") ? "#fa6978" : r.regime.body === "mixed" ? "#f2874f" : undefined)
+    : r.verdict.tone === "bull" && r.regime.body === "mixed" ? "#b9cf63" : undefined;
+  const visual = useMemo(() => ({ body: r.regime.body, bodyColor, veins: [...ORDER.map(id => r.families.find(f => f.id === id)!.tone), "neutral" as const] }), [r, bodyColor]);
   const rows = CARDS[selected](r).filter(Boolean);
   const b = r.breadth;
   return <main id="main-content" className="main-content">
@@ -34,8 +38,7 @@ export function CerebroView({ r }: { r: Reading }) {
           <span className="eyebrow">Cerebro · Estados Unidos</span>
           <b>{r.regime.name}{r.regime.toward ? ` → ${r.regime.toward}` : ""}</b>
           <p className="big"><span className={`h-pill ${r.verdict.tone}`}>{r.verdict.label}</span> {r.verdict.sub && <span className="h-pill warn">{r.verdict.sub}</span>}</p>
-          <div className="h-meter">{(["red", "mixed", "green", "neutral"] as const).flatMap(t => r.families.filter(f => f.tone === t).map(f => <span key={f.id} className={t} title={f.name} />))}</div>
-          <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>Adelantados: {r.lead.bear.length} en contra · {r.lead.bull.length} a favor · familias {r.verdict.red} de 7 en contra</p>
+          <LeadMeter r={r} />
         </div>
         <div className="h-panel"><span className="eyebrow">Nuestra tesis</span>{r.sentences.map((s, i) => <p key={i}>{s}</p>)}</div>
         <div className="h-panel"><span className="eyebrow">Régimen · últimos 12 meses</span><Quadrant regime={r.regime} compact /></div>

@@ -12,7 +12,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 type Actions = { reset: () => void; rotate: (direction: number) => void; invalidate: () => void };
 type SurfacePaths = { nodes: number[][]; paths: { channel: number; major: boolean; points: number[][] }[] };
 
-export function BrainScene({ channel, paused, resetToken, turn, visual }: { channel: number; paused: boolean; resetToken: number; turn: number; visual:{body:Tone;veins:Tone[]} }) {
+export function BrainScene({ channel, paused, resetToken, turn, visual }: { channel: number; paused: boolean; resetToken: number; turn: number; visual:{body:Tone;veins:Tone[];bodyColor?:string} }) {
   const host = useRef<HTMLDivElement>(null);
   const state = useRef({ channel, paused, visual });
   const actions = useRef<Actions | null>(null);
@@ -130,7 +130,7 @@ export function BrainScene({ channel, paused, resetToken, turn, visual }: { chan
           rotate(direction) { camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), direction * .3); controls?.update(); requestRender(); },
         };
         function applyEconomicColors(){
-          const bodyColor=ECONOMIC_COLORS[state.current.visual.body];
+          const bodyColor=state.current.visual.bodyColor??ECONOMIC_COLORS[state.current.visual.body];
           const toneLabel={green:"verde",red:"rojo",mixed:"mixto",neutral:"sin confirmación"};
           surface.color.set(bodyColor).multiplyScalar(.13);surface.emissive.set(bodyColor).multiplyScalar(.08);
           fresnel.uniforms.color.value.set(bodyColor).multiplyScalar(.72);
