@@ -52,6 +52,8 @@ export type Family = { id: string; name: string; tone: FamilyTone; note: string;
 export type Step = { id: string; label: string; ok: boolean; detail: string; source: string };
 export type Formulas = { buy: Step[]; buyFilter: Step; buyBoost: Step[]; sell: Step[]; confirm: Step };
 export type LeadVote = { id: string; label: string; detail: string; source: string };
+/** M03: fase del ciclo por el nivel del CLI del G7 frente a 100 y su dirección. */
+export type Phase = { n: 1 | 2 | 3 | 4; name: string; level: number; state: string; favors: string; peak: boolean };
 export type Lead = {
   bear: LeadVote[]; bull: LeadVote[]; price: "bear" | "bull" | "flat"; priceNote: string; side: "bear" | "bull" | null;
   /** Rebote (o caída) del precio que los adelantados no acompañan: la zona para entrar a favor de la tesis (M04). */
@@ -82,6 +84,7 @@ export type Reading = {
   verdict: { label: string; tone: CardTone; sub: string | null; red: number; mixed: number; green: number; neutral: number };
   /** M04: los indicadores adelantados, uno a uno, y el precio como confirmación. Con 3 o más alineados se actúa. */
   lead: Lead;
+  phase: Phase;
   sentences: string[];
   fed: { label: string; text: string };
   /** p3c: coincidentes con tarjeta (empleo, M04). */
@@ -395,14 +398,28 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const nextFomc = [...(raw.releases?.fomc ?? []), ...FOMC_FALLBACK].filter(d => d >= asOf).sort()[0];
   const fedNext = nextFomc ? { date: nextFomc, text: gap > 0.25 ? `el bono a 2 años descuenta subida (unas ${Math.max(1, Math.round(gap / 0.25))} de 25 pb en total)` : gap < -0.25 ? `el bono a 2 años descuenta bajada (unas ${Math.max(1, Math.round(-gap / 0.25))} de 25 pb)` : "el bono a 2 años no descuenta cambios" } : null;
   const lead: Lead = { bear: bearV, bull: bullV, price, priceNote, side, against, fedNext };
+  // ── M03: fase del ciclo (nivel del CLI del G7 frente a 100 y su dirección) ──
+  const g7Now = last(g7)?.value ?? NaN, steps3 = [1, 2, 3].map(k => (g7[g7.length - k]?.value ?? NaN) - (g7[g7.length - k - 1]?.value ?? NaN));
+  const slowing = g7s > 0 && steps3[0] < steps3[1] && steps3[1] < steps3[2];
+  const above = g7Now >= 100;
+  const phase: Phase = above
+    ? (g7s > 0 ? { n: 2, name: "Expansión madura (boom)", level: g7Now, state: slowing ? "sobre 100 y subiendo, cada vez más despacio: el pico se acerca" : "sobre 100 y subiendo", favors: "acciones en general y materias primas industriales", peak: slowing }
+      : { n: 3, name: "Contracción temprana (desaceleración)", level: g7Now, state: g7s === 0 ? "sobre 100 y deja de crecer: pico en formación" : "sobre 100 y girando a la baja", favors: "rotar a defensivos, bonos de calidad y oro; vender rebotes", peak: g7s === 0 })
+    : (g7s > 0 ? { n: 1, name: "Expansión temprana (recuperación)", level: g7Now, state: "bajo 100 y subiendo: ya tocó suelo", favors: "acciones cíclicas, small caps y emergentes", peak: false }
+      : { n: 4, name: "Contracción profunda (recesión)", level: g7Now, state: "bajo 100 y cayendo", favors: "efectivo, bonos del Tesoro y oro; liquidez para comprar en el siguiente suelo", peak: false });
+  // Confluencia de la lectura completa: adelantados (M04) + precio + fase del ciclo (M03) + cuadrante (M08 · M20).
+  const stag = name === "Estanflación", stagSoon = !stag && (toward === "Estanflación" || pending === "Estanflación");
   // El veredicto: confirmado (familias o M20) > anticipado por adelantados (M04) > familias > esperar.
   const m20Bear = formulas.sell.every(x => x.ok) && formulas.confirm.ok;
   if (!verdict.label.includes("confirmada")) {
     if (m20Bear) verdict = { label: "Tendencia bajista confirmada", tone: "bear", sub: "M20: 3 señales y −10" };
+    else if (side === "bear" && phase.n === 4) verdict = { label: "Sesgo bajista", tone: "bear", sub: "Contracción profunda: tarde para vender; liquidez para el suelo" };
+    else if (side === "bear" && phase.n === 3 && price === "bear" && stag) verdict = { label: "Sesgo bajista · alta convicción", tone: "bear", sub: "Fase 3 + Estanflación + adelantados y precio: vender rebotes" };
     else if (side === "bear") verdict = { label: "Sesgo bajista", tone: "bear", sub: price === "bear" ? (against ? "Rebote sin macro: zona de venta" : "Adelantados y precio: vender rebotes") : "Adelantados en contra; falta el precio" };
+    else if (side === "bull" && phase.n === 1 && price === "bull") verdict = { label: "Sesgo alcista · alta convicción", tone: "bull", sub: "Recuperación (fase 1) + adelantados y precio: comprar cíclicos" };
     else if (side === "bull") verdict = { label: "Sesgo alcista", tone: "bull", sub: price === "bull" ? "Adelantados y precio: comprar retrocesos" : "Adelantados a favor; falta el precio" };
   }
-  if (side) s3 = `${side === "bear" ? "Sesgo bajista" : "Sesgo alcista"} anticipado (M04): ${(side === "bear" ? bearV : bullV).length} de ${votes.length} adelantados ${side === "bear" ? "en contra" : "a favor"} frente a ${(side === "bear" ? bullV : bearV).length} ${side === "bear" ? "a favor" : "en contra"}, y ${priceNote}.`;
+  if (side) s3 = `${side === "bear" ? "Sesgo bajista" : "Sesgo alcista"} anticipado (M04): ${(side === "bear" ? bearV : bullV).length} de ${votes.length} adelantados ${side === "bear" ? "en contra" : "a favor"} frente a ${(side === "bear" ? bullV : bearV).length} ${side === "bear" ? "a favor" : "en contra"}, y ${priceNote}. Fase del ciclo (M03): ${phase.name.toLowerCase()}, ${phase.state}.${side === "bear" && phase.n === 3 ? (stag ? " Con la estanflación confirmada, la convicción es alta." : stagSoon ? " Si se confirma la estanflación, la convicción pasa a alta." : "") : ""}`;
 
   const tk = (label: string, sym: string, digits: number, unit = "") => { const s = close(sym); return { label, value: `${fmt(last(s)?.value, digits)}${unit}`, change: change(s, 1) }; };
   const ticker = [tk("SPX", "^GSPC", 0), tk("Nasdaq 100", "^NDX", 0), tk("Dow", "^DJI", 0), tk("VIX", "^VIX", 1),
@@ -412,7 +429,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   return {
     asOf, fetchedAt: raw.fetchedAt, live, fedRate: fedNow, ticker,
     regime: { name, toward, body, x: cur.x, y: cur.y, trail, next: { name: nextName, condition: NEXT[name][0], now: NEXT[name][1] }, shifts, pending, events },
-    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, sentences: [s1, s2, s3],
+    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, sentences: [s1, s2, s3],
     fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, sectors, breadth,
     agenda, answers, takes,
   };

@@ -243,3 +243,13 @@ test('M04: on 3 Dec 2026 (Gregory sold US100/US500/US30) the radar must not say 
   assert.match(r.verdict.sub, /vender rebotes|zona de venta/);
   assert.ok(r.lead.bear.some(v => v.id === 'y2')); // el 2 años ya descontaba la subida del 9-dic
 });
+
+test('M03 cycle phase: CLI G7 above 100 and flat in Nov 2026 = phase 3 (peak forming); on 3 Dec the reading said «sell the rebound»', () => {
+  const { knownOn, breadthOn } = require('../.foundation-test-build/modules/hunter/evolution.js');
+  const now = computeReading(baseline, breadth, false);
+  assert.equal(now.phase.n, 3);
+  assert.ok(now.phase.level > 100 && now.phase.peak);
+  const d3 = computeReading(knownOn(baseline, '2026-12-03'), breadthOn(breadth, '2026-12-03'), true);
+  assert.equal(d3.phase.n, 2); // el CLI de noviembre aún no se había publicado
+  assert.match(d3.verdict.sub, /zona de venta|vender rebotes/);
+});

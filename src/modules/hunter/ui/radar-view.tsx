@@ -127,6 +127,7 @@ export function RadarView({ r }: { r: Reading }) {
             </div>
             <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>Adelantados: <b style={{ color: "var(--bear)" }}>{r.lead.bear.length} en contra</b> · <b style={{ color: "var(--bull)" }}>{r.lead.bull.length} a favor</b> · precio: {r.lead.priceNote} · familias: {r.verdict.red} de 7 en contra</p>
             {r.lead.against && <p className="h-today" style={{ color: `var(--${r.lead.side === "bear" ? "bear" : "bull"})`, fontSize: 14 }}>{r.lead.against}</p>}
+            <p style={{ fontSize: 14 }}><b>Fase del ciclo (M03) · {r.phase.n} de 4: {r.phase.name}.</b> CLI del G7 en {fmt(r.phase.level, 2)}, {r.phase.state}. <span className="muted">Favorece: {r.phase.favors}.</span></p>
             {r.lead.fedNext && <p style={{ fontSize: 14 }}><b>Próxima Fed · {shortDate(r.lead.fedNext.date)}:</b> {r.lead.fedNext.text}.</p>}
             <p className="mono" style={{ fontSize: 12 }}><Link href="/annienexus/cerebro" style={{ color: "var(--amber)" }}>Ver la tesis en el cerebro →</Link></p>
           </div>
@@ -265,6 +266,10 @@ export function RadarView({ r }: { r: Reading }) {
           </div>
         </div>
         <p className="muted" style={{ fontSize: 13 }}>Ninguna fórmula es una orden automática: dicen hacia dónde hay tesis y cuánta confirmación tiene. Cómo entrar: anticipada (gira la macro, tamaño pequeño) y confirmada (acompañan la rotación y el precio). Cada tesis lleva escrito el dato que la invalida.</p>
+        <h3 style={{ fontSize: 17, marginTop: 8 }}>Fase del ciclo (M03)</h3>
+        <div className="h-row" data-balance="200">{([[1, "Expansión temprana", "bajo 100 y subiendo", "cíclicos, small caps, emergentes"], [2, "Expansión madura", "sobre 100 y subiendo", "acciones y materias primas"], [3, "Contracción temprana", "sobre 100 y gira a la baja", "defensivos, bonos de calidad, oro; vender rebotes"], [4, "Contracción profunda", "bajo 100 y cayendo", "efectivo, Tesoro, oro; liquidez para el suelo"]] as const).map(([n, name, cli, fav]) =>
+          <div key={n} className={`h-panel ${r.phase.n === n ? "alert" : ""}`} style={r.phase.n === n ? { borderColor: "var(--amber)" } : { opacity: 0.6 }}><p style={{ fontSize: 14 }}><b>{n}. {name}</b>{r.phase.n === n && <span className="h-pill warn" style={{ marginLeft: 6 }}>Hoy</span>}</p><p className="muted" style={{ fontSize: 13 }}>CLI {cli} · {fav}</p></div>)}</div>
+        <p className="muted" style={{ fontSize: 13 }}>Tip de Gregory: la bolsa suele hacer techo entre 3 y 12 meses después del techo del CLI. Por eso la fase 3 es la zona de venta; en la fase 4 ya es tarde y toca liquidez para el siguiente suelo. El cuadrante mira la dirección del CLI y la inflación; la fase añade el nivel frente a 100.</p>
         <h3 style={{ fontSize: 17, marginTop: 8 }}>Los adelantados, uno a uno (M04)</h3>
         <LeadPanel r={r} />
         <div className="h-panel"><h3 style={{ fontSize: 15 }}>Qué cambiaría la lectura</h3>
