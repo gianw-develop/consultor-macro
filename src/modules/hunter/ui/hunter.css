@@ -149,3 +149,7 @@ textarea.h-input{resize:vertical}
 .h-bar>span>i{display:block;height:100%;border-radius:5px}
 .h-bar em{font-style:normal;text-align:right}
 .h-tag{font-size:10px;margin-left:6px;padding:1px 5px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font-family:var(--font-mono)}
+/* Familias junto al veredicto: altura según su contenido (no la del panel del veredicto) */
+.h-vrow{align-items:start}
+.h-vrow>.h-row{align-content:flex-start}
+.h-vrow .h-fam{align-content:center;row-gap:2px}
