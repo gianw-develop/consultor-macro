@@ -78,7 +78,7 @@ export function CalculatorView({ refs, regime, verdict, bearish }: { refs: Refs;
         <div className="h-answer">
           <span className="lbl">Riesgo sugerido por el radar</span>
           <p className="big"><span className="h-pill warn">{regime}</span> <span className={`h-pill ${bearish ? "bear" : "flat"}`}>{verdict}</span></p>
-          <p>Máximo <b className="mono">{fmt(maxRisk, 1)} %</b> por operación y <b className="mono">{fmt(lim.leverage, 1)}×</b> de exposición total. {lim.note}{counter ? " Comprar con sesgo bajista es ir contra la tendencia: el riesgo máximo se reduce a la mitad." : ""}</p>
+          <p>Máximo <b className="mono">{fmt(maxRisk, 1)} %</b> por operación y <b className="mono">{fmt(lim.leverage, 1)}×</b> de exposición total. {bearish ? (counter ? "Comprar con sesgo bajista es ir contra la tendencia: el riesgo máximo se reduce a la mitad." : "Con sesgo bajista, la venta va a favor de la tesis: vender rebotes, con el stop por encima de la media que hace de techo.") : lim.note}</p>
         </div>
         <div className="h-row" data-balance="300">
           <div className="h-panel calc-form">

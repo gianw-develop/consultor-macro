@@ -96,6 +96,7 @@ export function fmt(v: number | null | undefined, digits = 1, opts: { sign?: boo
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
   // "always": en español los números de 4 cifras no llevan punto por defecto (7297); aquí queremos 7.297.
   const s = Math.abs(v).toLocaleString("es-ES", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: "always" as unknown as boolean });
-  const sign = v < 0 ? "−" : opts.sign && v > 0 ? "+" : "";
+  const zero = Number(Math.abs(v).toFixed(digits)) === 0;
+  const sign = zero ? "" : v < 0 ? "−" : opts.sign && v > 0 ? "+" : "";
   return `${sign}${s}${opts.unit ?? ""}`;
 }

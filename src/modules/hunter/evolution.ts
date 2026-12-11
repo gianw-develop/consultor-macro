@@ -89,7 +89,7 @@ export function diffReadings(before: Reading, now: Reading): Change[] {
   for (const s of steps(now)) {
     const was = prev.get(s.id);
     if (was === undefined || was === s.ok) continue;
-    out.push({ kind: "step", label: `${s.group} · ${s.label}`, from: "", to: s.ok ? "ahora se cumple" : "ya no se cumple", effect: s.ok === (s.side === "bull") ? "bull" : "bear" });
+    out.push({ kind: "step", label: `${s.group} · ${s.label.replace(/^Filtro:\s*/i, "")}`, from: "", to: s.ok ? "ahora se cumple" : "ya no se cumple", effect: s.ok === (s.side === "bull") ? "bull" : "bear" });
   }
   const cards = (r: Reading) => Object.values(r.cards).flat();
   const prevCards = new Map(cards(before).map(c => [c.id, c.tone]));

@@ -203,7 +203,14 @@ export async function withFedDecision(fed: Point[], today: string, meetings: str
 
 /** Completa con la copia de respaldo cualquier serie que no haya llegado. */
 export function mergeRaw(fresh: Raw, backup: Raw): Raw {
-  const pick = (a: Point[] | undefined, b: Point[] | undefined) => a && a.length ? a : b ?? [];
+  // Une por periodo: manda la descarga, pero se conservan los datos más nuevos de la copia (p. ej. el tipo de la Fed ya en vigor).
+  const pick = (a: Point[] | undefined, b: Point[] | undefined) => {
+    if (!a?.length) return b ?? [];
+    if (!b?.length) return a;
+    const lastA = a[a.length - 1].period;
+    const newer = b.filter(p => p.period > lastA);
+    return newer.length ? [...a, ...newer] : a;
+  };
   const keys = (x: Record<string, Point[]>, y: Record<string, Point[]>) => [...new Set([...Object.keys(x), ...Object.keys(y)])];
   const out: Raw = {
     fetchedAt: fresh.fetchedAt,

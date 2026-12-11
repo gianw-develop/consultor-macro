@@ -29,7 +29,7 @@ const line = c => `${c.effect === "bull" ? "+" : "−"} ${c.label}: ${c.from ? `
 const out = [];
 if (alerts.length) out.push("ALERTAS", ...alerts, "");
 out.push(`RADAR CAZADOR · cierre del ${day(r.asOf)}`);
-out.push(`Veredicto: ${r.verdict.label}${r.verdict.sub ? ` (${r.verdict.sub})` : ""} · ${r.verdict.red} en contra, ${r.verdict.mixed} en alerta, ${r.verdict.green} a favor, ${r.verdict.neutral} neutral`);
+out.push(`Veredicto: ${r.verdict.label}${r.verdict.sub ? ` (${r.verdict.sub})` : ""}`);
 out.push(`Adelantados (M04): ${r.lead.bear.length} en contra · ${r.lead.bull.length} a favor · precio: ${r.lead.priceNote}`);
 if (r.lead.bear.length) out.push(`  En contra: ${r.lead.bear.map(v => v.label).join(", ")}`);
 if (r.lead.bull.length) out.push(`  A favor: ${r.lead.bull.map(v => v.label).join(", ")}`);
