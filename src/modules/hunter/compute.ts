@@ -68,6 +68,8 @@ export type Lead = {
   /** Termómetros (no votan): SOX y petróleo. */
   gauges: Gauge[];
 };
+export type RotationDay = { d: string; xlp: number; xlpCh: number; xly: number; xlyCh: number; ratio: number; ratioCh: number };
+export type Rotation = { days: RotationDay[]; xlp5: number; xly5: number; ratio5: number; streak: number; ratioVsE20: number; alert: { tone: CardTone; title: string; text: string } };
 export type Reading = {
   asOf: string; fetchedAt: string; live: boolean;
   /** Techo del rango objetivo de la Fed (%). */
@@ -100,7 +102,9 @@ export type Reading = {
   /** Qué ha cambiado en la última semana y línea de evidencia (se añade en sources.ts). */
   evolution?: Evolution;
   coincident: { label: string; value: string; note: string }[];
-  sectors: { sym: string; name: string; m1: number; m3: number; peak: number; kind: "cyclical" | "defensive" | null }[];
+  sectors: { sym: string; name: string; d1: number; w1: number; m1: number; m3: number; peak: number; kind: "cyclical" | "defensive" | null }[];
+  /** Seguimiento diario de la rotación: XLP (defensivo), XLY (lujo) y XLY/XLP, sesión a sesión. */
+  rotation: Rotation;
   breadth: Breadth;
   agenda: AgendaItem[];
   answers: Record<string, { pill: string; tone: CardTone; text: string }>;
@@ -330,7 +334,25 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   ];
 
   const peak = spxMaxDate ?? asOf;
-  const sectors = SECTORS.map(([sym, nm]) => { const s = close(sym), p = at(s, peak)?.value; return { sym, name: nm, kind: CYCLICAL.includes(sym) ? "cyclical" as const : DEFENSIVE.includes(sym) ? "defensive" as const : null, m1: change(s, 21) ?? 0, m3: change(s, 63) ?? 0, peak: p ? ((last(s)?.value ?? p) / p - 1) * 100 : 0 }; }).sort((a, b) => b.m3 - a.m3);
+  const sectors = SECTORS.map(([sym, nm]) => { const s = close(sym), p = at(s, peak)?.value; return { sym, name: nm, kind: CYCLICAL.includes(sym) ? "cyclical" as const : DEFENSIVE.includes(sym) ? "defensive" as const : null, d1: change(s, 1) ?? 0, w1: change(s, 5) ?? 0, m1: change(s, 21) ?? 0, m3: change(s, 63) ?? 0, peak: p ? ((last(s)?.value ?? p) / p - 1) * 100 : 0 }; }).sort((a, b) => b.w1 - a.w1);
+  // ── Rotación diaria (M09 · M16): el XLP sube y el XLY cae a la vez = el dinero pasa a defensivo ──
+  const rotation: Rotation = (() => {
+    const xlpS = close("XLP"), xlyM = new Map(close("XLY").map(p => [p.period, p.value]));
+    const both = xlpS.filter(p => xlyM.has(p.period)).map(p => ({ d: p.period, xlp: p.value, xly: xlyM.get(p.period)!, ratio: xlyM.get(p.period)! / p.value }));
+    const pc = (a: number, b: number) => (a / b - 1) * 100, n = both.length;
+    const days: RotationDay[] = both.slice(-5).map((x, i) => { const prev = both[n - 5 + i - 1] ?? x; return { d: x.d, xlp: x.xlp, xlpCh: pc(x.xlp, prev.xlp), xly: x.xly, xlyCh: pc(x.xly, prev.xly), ratio: x.ratio, ratioCh: pc(x.ratio, prev.ratio) }; });
+    const now = both[n - 1], ago = both[n - 6] ?? both[0];
+    const xlp5 = now && ago ? pc(now.xlp, ago.xlp) : 0, xly5 = now && ago ? pc(now.xly, ago.xly) : 0, ratio5 = now && ago ? pc(now.ratio, ago.ratio) : 0;
+    let streak = 0; for (let i = n - 1; i > 0 && Math.sign(both[i].ratio - both[i - 1].ratio) === Math.sign((now?.ratio ?? 0) - (both[n - 2]?.ratio ?? 0)); i--) streak++;
+    const rE20 = last(ema(both.map(x => ({ period: x.d, value: x.ratio })), 20))?.value ?? NaN, ratioVsE20 = now ? pc(now.ratio, rE20) : 0;
+    const alert = xlp5 >= 1 && xly5 <= -1 ? { tone: "bear" as CardTone, title: "Alerta: rotación defensiva", text: `En 5 sesiones el XLP sube ${fmt(xlp5, 1, { sign: true, unit: " %" })} y el XLY cae ${fmt(xly5, 1, { sign: true, unit: " %" })}: el dinero sale del lujo y se refugia en lo básico. Así avisó antes de las caídas de octubre y de diciembre.` }
+      : ratio5 <= -2.5 ? { tone: "bear" as CardTone, title: "Alerta: el lujo pierde contra lo básico", text: `XLY/XLP ${fmt(ratio5, 1, { sign: true, unit: " %" })} en 5 sesiones: el apetito por el riesgo se enfría.` }
+      : xly5 >= 1 && xlp5 <= -1 ? { tone: "bull" as CardTone, title: "Rotación al riesgo", text: `En 5 sesiones el XLY sube ${fmt(xly5, 1, { sign: true, unit: " %" })} y el XLP cae ${fmt(xlp5, 1, { sign: true, unit: " %" })}: el dinero vuelve al lujo.` }
+      : ratio5 >= 2.5 ? { tone: "bull" as CardTone, title: "El lujo gana a lo básico", text: `XLY/XLP ${fmt(ratio5, 1, { sign: true, unit: " %" })} en 5 sesiones: vuelve el apetito por el riesgo. Si la macro no acompaña, suele ser rebote.` }
+      : xlp5 <= -2 && xly5 <= -2 ? { tone: "warn" as CardTone, title: "Caen los dos: venta general", text: `XLP ${fmt(xlp5, 1, { sign: true, unit: " %" })} y XLY ${fmt(xly5, 1, { sign: true, unit: " %" })} en 5 sesiones: se vende de todo, no es rotación. Suele darse cerca de los mínimos.` }
+      : { tone: "flat" as CardTone, title: "Sin rotación clara", text: `XLP ${fmt(xlp5, 1, { sign: true, unit: " %" })}, XLY ${fmt(xly5, 1, { sign: true, unit: " %" })} y XLY/XLP ${fmt(ratio5, 1, { sign: true, unit: " %" })} en 5 sesiones.` };
+    return { days, xlp5, xly5, ratio5, streak, ratioVsE20, alert };
+  })();
 
   const answers: Reading["answers"] = {
     p1: { pill: name, tone: body === "green" ? "bull" : body === "red" ? "bear" : "warn", text: toward ? `desplazándose hacia ${toward}` : "estable en su cuadrante" },
@@ -427,7 +449,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     : oilNow > oilE50 && oil1m > 0
     ? { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Sube: presión", tone: "bear", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes y sobre su media de 50 (${fmt(oilE50, 1)} $): aviva la inflación y las subidas de la Fed.` }
     : { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Sin dirección", tone: "flat", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes; media de 50 en ${fmt(oilE50, 1)} $.` };
-  const lead: Lead = { bear: bearV, bull: bullV, neutral: neutralV, price, priceNote, side, against, fedNext, gauges: [soxGauge, oilGauge] };
+  const lead: Lead = { bear: bearV, bull: bullV, neutral: neutralV, price, priceNote, side, against, fedNext, gauges: [{ id: "rot", title: "Rotación XLY/XLP (5 sesiones)", now: fmt(rotation.ratio5, 1, { sign: true, unit: " %" }), state: rotation.alert.title.replace(/^Alerta: /, ""), tone: rotation.alert.tone, text: rotation.alert.text }, soxGauge, oilGauge] };
   // ── M03: fase del ciclo (nivel del CLI del G7 frente a 100 y su dirección) ──
   const g7Now = last(g7)?.value ?? NaN, steps3 = [1, 2, 3].map(k => (g7[g7.length - k]?.value ?? NaN) - (g7[g7.length - k - 1]?.value ?? NaN));
   const slowing = g7s > 0 && steps3[0] < steps3[1] && steps3[1] < steps3[2];
@@ -461,7 +483,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     asOf, fetchedAt: raw.fetchedAt, live, fedRate: fedNow, ticker,
     regime: { name, toward, body, x: cur.x, y: cur.y, trail, next: { name: nextName, condition: NEXT[name][0], now: NEXT[name][1] }, shifts, pending, events },
     families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, sentences: [s1, s2, s3],
-    fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, sectors, breadth,
+    fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, sectors, rotation, breadth,
     agenda, answers, takes,
   };
 }
