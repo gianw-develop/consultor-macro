@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Card, Reading, Step } from "../compute";
 import type { Change } from "../evolution";
 import { fmt } from "../math";
-import { Bars, Quadrant, Sparkline } from "./charts";
+import { Bars, Dial, Quadrant, Sparkline } from "./charts";
 import { Balance } from "./balance";
 import { LeadMeter } from "./lead-meter";
 import { INFO } from "../content";
@@ -172,15 +172,24 @@ export function RadarView({ r }: { r: Reading }) {
             <p className="big"><span className={`h-pill ${r.verdict.tone}`}>{r.verdict.label}</span> {r.verdict.sub && <span className="h-pill warn">{r.verdict.sub}</span>}</p>
             <LeadMeter r={r} />
             {r.lead.against && <p className="h-today" style={{ color: `var(--${r.lead.against.startsWith("Rebote") ? "bear" : r.lead.against.startsWith("Caída") ? "bull" : "warn"})`, fontSize: 14 }}>{r.lead.against}</p>}
+            <div className="h-panel h-phase"><span className="lbl">Fase del ciclo (M03) · {r.phase.n} de 4</span><p style={{ fontSize: 15 }}><b>{r.phase.name}</b></p><p className="muted" style={{ fontSize: 13.5 }}>CLI del G7 en {fmt(r.phase.level, 2)}, {r.phase.state}. Favorece: {r.phase.favors}.</p></div>
             <p className="mono" style={{ fontSize: 12 }}><Link href="/annienexus/cerebro" style={{ color: "var(--amber)" }}>Ver la tesis en el cerebro →</Link></p>
           </div>
           <div className="h-vright">
           <div className="h-row" data-balance="150">
             {[...r.families].sort((a, c) => ["red", "mixed", "green", "neutral"].indexOf(a.tone) - ["red", "mixed", "green", "neutral"].indexOf(c.tone)).map(f => <a key={f.id} href={`#${f.section}`} className={`h-fam ${f.tone}`}><i />{f.name}<small>{f.note}</small></a>)}
           </div>
+          <div className="h-thermo">
+            <span className="lbl">Termómetros · no votan</span>
+            <div className="h-thermo-row">{r.lead.gauges.map(g => <div key={g.id} className={`h-panel h-gauge ${g.tone}`}>
+              <p style={{ fontSize: 14 }}><b>{g.title}</b></p>
+              <Dial pos={g.pos} ends={g.ends} label={`${g.title}: ${g.state}`} />
+              <p style={{ fontSize: 14, textAlign: "center" }}><b className="mono">{g.now}</b> <span className={`h-pill ${g.tone}`}>{g.state}</span></p>
+              <p className="muted" style={{ fontSize: 12.5 }}>{g.text}</p>
+            </div>)}</div>
+          </div>
           <div className="h-vinfo">
-            {r.lead.gauges.map(g => <div key={g.id} className={`h-panel h-gauge ${g.tone}`}><span className="lbl">Termómetro · {g.title} · no vota</span><p style={{ fontSize: 15 }}><b className="mono">{g.now}</b> <span className={`h-pill ${g.tone}`}>{g.state}</span></p><p className="muted" style={{ fontSize: 13.5 }}>{g.text}</p></div>)}
-            <div className="h-panel"><span className="lbl">Fase del ciclo (M03) · {r.phase.n} de 4</span><p style={{ fontSize: 15 }}><b>{r.phase.name}</b></p><p className="muted" style={{ fontSize: 13.5 }}>CLI del G7 en {fmt(r.phase.level, 2)}, {r.phase.state}. Favorece: {r.phase.favors}.</p></div>
+
             {r.lead.fedNext && <div className="h-panel"><span className="lbl">Próxima Fed · {shortDate(r.lead.fedNext.date)}</span><p style={{ fontSize: 15 }}><b>{r.lead.fedNext.text.replace(/^el bono a 2 años /, "El bono a 2 años ")}</b></p><p className="muted" style={{ fontSize: 13.5 }}>El 2 años se adelanta a la Fed (M07 · M13). Tipo actual: {fmt(r.fedRate - 0.25, 2)}–{fmt(r.fedRate, 2)} %.</p></div>}
           </div>
           </div>

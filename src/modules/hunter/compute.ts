@@ -55,7 +55,7 @@ export type LeadVote = { id: string; label: string; detail: string; source: stri
 /** M03: fase del ciclo por el nivel del CLI del G7 frente a 100 y su dirección. */
 export type Phase = { n: 1 | 2 | 3 | 4; name: string; level: number; state: string; favors: string; peak: boolean };
 /** Termómetros que no votan: el líder del Nasdaq (SOX) y el petróleo (alivio o presión para la inflación). */
-export type Gauge = { id: string; title: string; now: string; state: string; tone: CardTone; text: string };
+export type Gauge = { id: string; title: string; now: string; state: string; tone: CardTone; text: string; /** Aguja: 0 = malo para la bolsa (izquierda), 1 = bueno (derecha). */ pos: number; ends: [string, string] };
 export type Lead = {
   bear: LeadVote[]; bull: LeadVote[];
   /** Adelantados sin voto hoy (ni a favor ni en contra). */
@@ -469,7 +469,8 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   // Termómetros: el SOX frente a su último mínimo y su media de 50; el petróleo frente a su media de 50 y su cambio en un mes.
   const soxPrevLow = (() => { const w = sox.slice(-41, -1); if (!w.length) return null; const m = w.reduce((a, b) => b.value < a.value ? b : a); return m; })();
   const soxE50 = last(ema(sox, 50))?.value ?? NaN;
-  const soxGauge: Gauge = soxPrevLow && soxNow < soxPrevLow.value
+  const clamp01 = (v: number) => Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5;
+  const soxGauge: Omit<Gauge, "pos" | "ends"> = soxPrevLow && soxNow < soxPrevLow.value
     ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Rompe su mínimo", tone: "bear", text: `Cierra por debajo de su mínimo del ${day(soxPrevLow.period)} (${fmt(soxPrevLow.value, 0)}): el líder sigue cayendo y suele arrastrar al Nasdaq.` }
     : soxNow > soxE50
     ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Recupera su media", tone: "bull", text: `Por encima de su media de 50 (${fmt(soxE50, 0)}): el líder respira.` }
@@ -477,12 +478,16 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Prueba su mínimo", tone: "warn", text: `A ${fmt((soxNow / soxPrevLow.value - 1) * 100, 1)} % de su mínimo del ${day(soxPrevLow.period)} (${fmt(soxPrevLow.value, 0)}). Si aguanta, suele venir un rebote del Nasdaq; si lo rompe, otra bajada.` }
     : { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Bajo su media", tone: "bear", text: `${fmt((soxNow / soxE50 - 1) * 100, 1)} % por debajo de su media de 50 (${fmt(soxE50, 0)}).` };
   const oil = close("CL=F"), oilNow = last(oil)?.value ?? NaN, oilE50 = last(ema(oil, 50))?.value ?? NaN, oil1m = change(oil, 21) ?? 0;
-  const oilGauge: Gauge = oilNow < oilE50 && oil1m < 0
+  const oilGauge: Omit<Gauge, "pos" | "ends"> = oilNow < oilE50 && oil1m < 0
     ? { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Baja: alivio", tone: "bull", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes y bajo su media de 50 (${fmt(oilE50, 1)} $): resta presión a la inflación y a la Fed.` }
     : oilNow > oilE50 && oil1m > 0
     ? { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Sube: presión", tone: "bear", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes y sobre su media de 50 (${fmt(oilE50, 1)} $): aviva la inflación y las subidas de la Fed.` }
     : { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Sin dirección", tone: "flat", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes; media de 50 en ${fmt(oilE50, 1)} $.` };
-  const lead: Lead = { bear: bearV, bull: bullV, neutral: neutralV, price, priceNote, side, against, fedNext, gauges: [{ id: "rot", title: "Rotación XLY/XLP (5 sesiones)", now: fmt(rotation.ratio5, 1, { sign: true, unit: " %" }), state: rotation.alert.title.replace(/^Alerta: /, ""), tone: rotation.alert.tone, text: rotation.alert.text }, soxGauge, oilGauge] };
+  const lead: Lead = { bear: bearV, bull: bullV, neutral: neutralV, price, priceNote, side, against, fedNext, gauges: [
+    { id: "rot", title: "Rotación XLY/XLP", now: fmt(rotation.ratio5, 1, { sign: true, unit: " %" }), state: rotation.alert.title.replace(/^Alerta: /, ""), tone: rotation.alert.tone, text: rotation.alert.text, pos: clamp01((rotation.ratio5 + 5) / 10), ends: ["refugio", "riesgo"] },
+    { ...soxGauge, pos: clamp01(((soxNow / soxE50 - 1) * 100 + 20) / 40), ends: ["débil", "fuerte"] },
+    { ...oilGauge, pos: clamp01((15 - oil1m) / 30), ends: ["presión", "alivio"] },
+  ] };
   // ── M03: fase del ciclo (nivel del CLI del G7 frente a 100 y su dirección) ──
   const g7Now = last(g7)?.value ?? NaN, steps3 = [1, 2, 3].map(k => (g7[g7.length - k]?.value ?? NaN) - (g7[g7.length - k - 1]?.value ?? NaN));
   const slowing = g7s > 0 && steps3[0] < steps3[1] && steps3[1] < steps3[2];

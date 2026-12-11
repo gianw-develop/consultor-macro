@@ -95,3 +95,19 @@ export function Bars({ items, height = 90, width = 300, label, refs = [] }: { it
     </g>; })}
   </svg>;
 }
+
+/** Indicador tipo velocímetro: semicírculo rojo · ámbar · verde y aguja (0 = izquierda, 1 = derecha). */
+export function Dial({ pos, ends, label }: { pos: number; ends: [string, string]; label: string }) {
+  const R = 70, cx = 90, cy = 84, pt = (t: number, r = R) => [cx - r * Math.cos(Math.PI * t), cy - r * Math.sin(Math.PI * t)];
+  const arc = (a: number, b: number) => { const [x1, y1] = pt(a), [x2, y2] = pt(b); return `M${x1.toFixed(1)},${y1.toFixed(1)} A${R},${R} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)}`; };
+  const [nx, ny] = pt(pos, R - 12);
+  return <svg viewBox="0 0 180 104" className="h-dial" role="img" aria-label={label}>
+    <path d={arc(0, 0.33)} stroke="var(--bear)" strokeWidth={12} fill="none" />
+    <path d={arc(0.335, 0.665)} stroke="var(--warn)" strokeWidth={12} fill="none" />
+    <path d={arc(0.67, 1)} stroke="var(--bull)" strokeWidth={12} fill="none" />
+    <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="var(--text)" strokeWidth={3} strokeLinecap="round" />
+    <circle cx={cx} cy={cy} r={5} fill="var(--text)" />
+    <text x={cx - R} y={102} textAnchor="middle" fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">{ends[0]}</text>
+    <text x={cx + R} y={102} textAnchor="middle" fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">{ends[1]}</text>
+  </svg>;
+}

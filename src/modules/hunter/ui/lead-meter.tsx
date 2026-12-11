@@ -1,16 +1,20 @@
 import type { Reading } from "../compute";
 
-/** Barras de los adelantados (M04): una por indicador, en contra · sin voto · a favor. */
+const SHORT: Record<string, string> = { cpi: "Inflación", y2: "2 años vs Fed", curve: "Curva 10-2", clig7: "CLI G7", permit: "Permisos", claims: "Subsidios", m1: "M1 real", roc12: "XLY/XLP 12m" };
+
+/** Los 8 adelantados (M04) en barras verticales: en contra hacia abajo (rojo), a favor hacia arriba (verde), sin voto en gris. */
 export function LeadMeter({ r }: { r: Reading }) {
   const L = r.lead, n = L.bear.length + L.neutral.length + L.bull.length;
+  const cols = [...L.bear.map(v => ({ v, side: "bear" as const })), ...L.neutral.map(v => ({ v, side: "flat" as const })), ...L.bull.map(v => ({ v, side: "bull" as const }))];
   return <>
-    <div className="h-meter" aria-label={`${L.bear.length} de ${n} adelantados en contra, ${L.neutral.length} sin voto, ${L.bull.length} a favor`}>
-      {L.bear.map(v => <span key={v.id} className="red" title={v.label} />)}{L.neutral.map(v => <span key={v.id} className="neutral" title={v.label} />)}{L.bull.map(v => <span key={v.id} className="green" title={v.label} />)}
+    <div className="h-vbars" role="img" aria-label={`${L.bear.length} de ${n} adelantados en contra, ${L.neutral.length} sin voto, ${L.bull.length} a favor`}>
+      <span className="h-vbars-up">A favor</span><span className="h-vbars-down">En contra</span>
+      {cols.map(({ v, side }) => <div key={v.id} className={`h-vbar ${side}`} title={`${v.label}: ${v.detail} · ${v.source}`}>
+        <div className="top">{side === "bull" && <i />}</div>
+        <div className="bottom">{side === "bear" && <i />}{side === "flat" && <s />}</div>
+        <small>{SHORT[v.id] ?? v.label}</small>
+      </div>)}
     </div>
     <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>{n} adelantados: <b style={{ color: "var(--bear)" }}>{L.bear.length} en contra</b> · <b style={{ color: "var(--bull)" }}>{L.bull.length} a favor</b>{L.neutral.length ? <> · {L.neutral.length} sin voto ({L.neutral.map(v => `${v.label.toLowerCase()}: ${v.detail}`).join("; ")})</> : null} · precio: {L.priceNote}</p>
-    <ul className="h-leadlist">
-      {L.bear.map(v => <li key={v.id} className="bear">{v.label}</li>)}
-      {L.bull.map(v => <li key={v.id} className="bull">{v.label}</li>)}
-    </ul>
   </>;
 }

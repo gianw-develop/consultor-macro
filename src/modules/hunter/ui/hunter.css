@@ -193,3 +193,36 @@ textarea.h-input{resize:vertical}
 .h-roc-track b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bear);transform:translateX(-2px)}
 .h-roc em{font-style:normal;text-align:right}
 .h-card .lbl{font:500 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+/* Veredicto: los 8 adelantados en barras verticales (a favor arriba, en contra abajo) */
+.h-vbars{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:18px 0 0;margin-top:4px}
+.h-vbars-up,.h-vbars-down{position:absolute;left:0;font:500 10px var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
+.h-vbars-up{top:0;color:var(--bull)}.h-vbars-down{bottom:34px;color:var(--bear);opacity:.0}
+.h-vbar{display:grid;grid-template-rows:90px 90px auto;justify-items:center;min-width:0}
+.h-vbar .top,.h-vbar .bottom{width:100%;max-width:34px;position:relative;background:#12191f}
+.h-vbar .top{border-radius:6px 6px 0 0;border-bottom:1px solid var(--line)}
+.h-vbar .bottom{border-radius:0 0 6px 6px}
+.h-vbar .top i{position:absolute;inset:0;background:var(--bull);border-radius:6px 6px 0 0}
+.h-vbar .bottom i{position:absolute;inset:0;background:var(--bear);border-radius:0 0 6px 6px}
+.h-vbar .bottom s{position:absolute;left:0;right:0;top:0;height:8px;background:#3b4a55}
+.h-vbar small{margin-top:6px;font-size:11px;line-height:1.2;text-align:center;color:var(--muted);overflow-wrap:anywhere}
+.h-vbar.bear small{color:var(--bear)}.h-vbar.bull small{color:var(--bull)}
+@media(max-width:600px){.h-vbar{grid-template-rows:60px 60px auto}.h-vbar small{font-size:10px}.h-vbars{gap:5px}}
+/* Tarjetas de contexto: la última, si queda sola, ocupa toda la fila */
+.h-vinfo>:last-child:nth-child(odd){grid-column:1/-1}
+/* Termómetros: los 3 juntos, tipo velocímetro */
+.h-thermo{display:grid;gap:8px}
+.h-thermo>.lbl{font:500 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.h-thermo-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.h-thermo-row .h-panel{gap:6px;align-content:start}
+.h-dial{width:100%;max-width:200px;height:auto;justify-self:center;display:block}
+@media(max-width:600px){.h-thermo-row{grid-template-columns:1fr}.h-dial{max-width:170px}}
+.h-vbars-down{display:none}
+.h-vbar{grid-template-rows:110px 110px auto}
+@media(max-width:600px){.h-vbar{grid-template-rows:60px 60px auto}}
+.h-phase{background:#0b1013;gap:6px}
+.h-phase .lbl{font:500 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.h-thermo-row .h-panel{min-width:0;overflow:hidden}
+.h-thermo-row .h-pill{white-space:normal;display:inline-block;text-align:center}
+.h-dial{max-width:min(200px,100%)}
+.h-vbar small{overflow-wrap:normal;word-break:normal;hyphens:auto;-webkit-hyphens:auto}
+@media(max-width:1200px){.h-vbars{gap:5px}.h-vbar small{font-size:10px}}
