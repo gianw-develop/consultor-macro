@@ -104,7 +104,9 @@ export type Reading = {
   /** Qué ha cambiado en la última semana y línea de evidencia (se añade en sources.ts). */
   evolution?: Evolution;
   coincident: { label: string; value: string; note: string }[];
-  sectors: { sym: string; name: string; d1: number; w1: number; m1: number; m3: number; peak: number; kind: "cyclical" | "defensive" | null }[];
+  sectors: { sym: string; name: string; d1: number; w1: number; m1: number; m3: number; peak: number; kind: "cyclical" | "defensive" | null;
+    /** Cierre de hoy, de la semana pasada (viernes) y del mes pasado (último día). */ price: number; fri: { d: string; v: number } | null; mon: { d: string; v: number } | null;
+    /** Rastro de las últimas 5 semanas: cambio de cada semana (cierre a cierre del viernes). */ weeks: { d: string; ch: number }[] }[];
   /** Seguimiento diario de la rotación: XLP (defensivo), XLY (lujo) y XLY/XLP, sesión a sesión. */
   rotation: Rotation;
   breadth: Breadth;
@@ -352,7 +354,17 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   ];
 
   const peak = spxMaxDate ?? asOf;
-  const sectors = SECTORS.map(([sym, nm]) => { const s = close(sym), p = at(s, peak)?.value; return { sym, name: nm, kind: CYCLICAL.includes(sym) ? "cyclical" as const : DEFENSIVE.includes(sym) ? "defensive" as const : null, d1: change(s, 1) ?? 0, w1: change(s, 5) ?? 0, m1: change(s, 21) ?? 0, m3: change(s, 63) ?? 0, peak: p ? ((last(s)?.value ?? p) / p - 1) * 100 : 0 }; }).sort((a, b) => b.w1 - a.w1);
+  const sectors = SECTORS.map(([sym, nm]) => {
+    const s = close(sym), p = at(s, peak)?.value, now = last(s)?.value ?? NaN, wk = weekly(s);
+    // Semana = desde el cierre del viernes pasado (la última semana del rastro puede estar en curso).
+    const fri = wk.length >= 2 ? { d: wk[wk.length - 2].period, v: wk[wk.length - 2].value } : null;
+    // Mes = cierre del último día del mes pasado.
+    const thisMonth = (last(s)?.period ?? "").slice(0, 7), monP = [...s].reverse().find(x => x.period.slice(0, 7) < thisMonth), mon = monP ? { d: monP.period, v: monP.value } : null;
+    const weeks = wk.slice(-6).flatMap((x, i, a) => i ? [{ d: x.period, ch: (x.value / a[i - 1].value - 1) * 100 }] : []);
+    return { sym, name: nm, kind: CYCLICAL.includes(sym) ? "cyclical" as const : DEFENSIVE.includes(sym) ? "defensive" as const : null,
+      d1: change(s, 1) ?? 0, w1: fri ? (now / fri.v - 1) * 100 : change(s, 5) ?? 0, m1: mon ? (now / mon.v - 1) * 100 : change(s, 21) ?? 0, m3: change(s, 63) ?? 0,
+      peak: p ? ((last(s)?.value ?? p) / p - 1) * 100 : 0, price: now, fri, mon, weeks };
+  }).sort((a, b) => b.w1 - a.w1);
   // ── Rotación diaria (M09 · M16): el XLP sube y el XLY cae a la vez = el dinero pasa a defensivo ──
   const rotation: Rotation = (() => {
     const xlpS = close("XLP"), xlyM = new Map(close("XLY").map(p => [p.period, p.value]));

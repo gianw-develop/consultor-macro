@@ -90,6 +90,32 @@ function FinCard({ r }: { r: Reading }) {
   </article>;
 }
 
+/** Dónde entra y sale el dinero: 4 sectores que más suben y 4 que más caen en la semana (por %), con su rastro de 5 semanas; y la tabla de cierres. */
+function SectorFlow({ r }: { r: Reading }) {
+  const S = r.sectors, sd = (d?: string) => d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "") : "—";
+  const col = (k: Reading["sectors"][number]["kind"]) => k === "defensive" ? "var(--amber)" : k === "cyclical" ? "var(--bull)" : undefined;
+  const pc = (v: number) => <span style={{ color: v >= 0 ? "var(--bull)" : "var(--bear)" }}>{fmt(v, 1, { sign: true, unit: " %" })}</span>;
+  const card = (x: Reading["sectors"][number]) => <article key={x.sym} className={`h-card h-sec ${x.w1 >= 0 ? "bull" : "bear"}`}>
+    <p style={{ fontSize: 14 }}><b className="mono" style={{ color: col(x.kind) }}>{x.sym}</b> <span className="muted">{x.name}</span></p>
+    <div className="h-val"><b style={{ color: x.w1 >= 0 ? "var(--bull)" : "var(--bear)" }}>{fmt(x.w1, 1, { sign: true, unit: " %" })}</b><em>en la semana · {fmt(x.price, 2)}</em></div>
+    <div className="h-trail" aria-label="Cambio de las últimas 5 semanas">{x.weeks.map((w, i) => <div key={w.d} className={w.ch >= 0 ? "up" : "dn"}><small>{i === x.weeks.length - 1 ? "esta" : sd(w.d)}</small><b className="mono">{fmt(w.ch, 1, { sign: true })}</b></div>)}</div>
+  </article>;
+  return <>
+    <h3 style={{ fontSize: 16 }}>Los 4 más fuertes de la semana <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>· hacia donde va el dinero</span></h3>
+    <div className="h-secrow">{S.slice(0, 4).map(card)}</div>
+    <h3 style={{ fontSize: 16 }}>Los 4 más débiles de la semana <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>· de donde sale el dinero</span></h3>
+    <div className="h-secrow">{[...S].reverse().slice(0, 4).map(card)}</div>
+    <p className="muted" style={{ fontSize: 12.5 }}>Ordenados por el % de la semana (desde el cierre del viernes pasado). Debajo, el % de cada una de las últimas 5 semanas, de viernes a viernes: si se repite el color, el dinero lleva varias semanas en la misma dirección.</p>
+    <h3 className="muted" style={{ fontSize: 15 }}>Mapa de sectores: precios de cierre</h3>
+    <div className="h-panel"><div className="h-scroll"><table className="h-heat h-secmap"><thead><tr><th>Sector</th><th>Cierre de hoy</th><th>Cierre semana pasada{S[0]?.fri ? ` · ${sd(S[0].fri.d)}` : ""}</th><th>Cierre mes pasado{S[0]?.mon ? ` · ${sd(S[0].mon.d)}` : ""}</th></tr></thead><tbody>
+      {S.map(x => <tr key={x.sym}><td style={{ color: col(x.kind) }}><b className="mono">{x.sym}</b> <span className="h-wide">{x.name}</span></td>
+        <td className="c"><b>{fmt(x.price, 2)}</b><br /><small>{pc(x.d1)}</small></td>
+        <td className="c">{fmt(x.fri?.v, 2)}<br /><small>{pc(x.w1)}</small></td>
+        <td className="c">{fmt(x.mon?.v, 2)}<br /><small>{pc(x.m1)}</small></td></tr>)}
+    </tbody></table></div><p className="muted" style={{ fontSize: 13 }}>En cada columna, el precio de cierre y, debajo, cuánto ha cambiado hasta hoy. Ordenado por la semana. <span style={{ color: "var(--amber)" }}>■ Defensivos</span> · <span style={{ color: "var(--bull)" }}>■ Cíclicos</span> · sin color: energía e inmobiliario.</p></div>
+  </>;
+}
+
 function ChangeList({ list, empty }: { list: Change[]; empty: string }) {
   return list.length ? <ul className="h-chg">{list.map((c, i) => <li key={i} className={c.effect}><b>{c.label}</b> <span className="muted">{c.from ? `${c.from} → ${c.to}` : c.to}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>{empty}</p>;
 }
@@ -239,10 +265,7 @@ export function RadarView({ r }: { r: Reading }) {
           <RotationCard r={r} />
           <FinCard r={r} />
         </div>
-        <h3 className="muted" style={{ fontSize: 15 }}>Mapa de sectores: dónde está el dinero</h3>
-        <div className="h-panel"><div className="h-scroll"><table className="h-heat"><thead><tr><th>Sector</th><th>1 día</th><th>1 semana</th><th>1 mes</th></tr></thead><tbody>
-          {r.sectors.map(s => <tr key={s.sym}><td style={{ color: s.kind === "defensive" ? "var(--amber)" : s.kind === "cyclical" ? "var(--bull)" : undefined }}><b className="mono">{s.sym}</b> {s.name}</td>{[s.d1, s.w1, s.m1].map((v, i) => { const a = Math.min(Math.abs(v) / [3, 6, 12][i], 1), c = v >= 0 ? "var(--bull)" : "var(--bear)"; return <td key={i} className="c" style={{ color: c, background: `color-mix(in srgb, ${c} ${Math.round(a * 28)}%, transparent)` }}>{fmt(v, 1, { sign: true, unit: " %" })}</td>; })}</tr>)}
-        </tbody></table></div><p className="muted" style={{ fontSize: 13 }}>Ordenado por la semana (5 sesiones) y reordenado en cada actualización: arriba, lo que más sube; abajo, lo que más cae. <span style={{ color: "var(--amber)" }}>■ Defensivos</span> · <span style={{ color: "var(--bull)" }}>■ Cíclicos</span> · sin color: energía e inmobiliario (no entran en ninguno de los dos grupos del método).</p></div>
+        <SectorFlow r={r} />
       </Stop>
 
       <Stop id="p5" n={5} eyebrow="La cuerda" title="La cuerda: ¿cuántos tiran del mercado?" answer={r.answers.p5} take={r.takes.p5} next={["p6", "¿qué dice el precio?"]}>

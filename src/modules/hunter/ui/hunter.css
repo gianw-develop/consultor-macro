@@ -226,3 +226,21 @@ textarea.h-input{resize:vertical}
 .h-dial{max-width:min(200px,100%)}
 .h-vbar small{overflow-wrap:normal;word-break:normal;hyphens:auto;-webkit-hyphens:auto}
 @media(max-width:1200px){.h-vbars{gap:5px}.h-vbar small{font-size:10px}}
+/* Dónde entra y sale el dinero */
+.h-secrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.h-sec{gap:8px}
+.h-trail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.h-trail>div{display:grid;justify-items:center;gap:2px;padding:5px 2px;border-radius:6px;font-size:11.5px}
+.h-trail small{font-size:10px;color:var(--muted)}
+.h-trail .up{background:color-mix(in srgb,var(--bull) 16%,transparent);color:var(--bull)}
+.h-trail .dn{background:color-mix(in srgb,var(--bear) 16%,transparent);color:var(--bear)}
+.h-secmap td small{font-size:11.5px}
+@media(max-width:1000px){.h-secrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Nada más ancho que la pantalla: las rejillas no se estiran por su contenido */
+.hunter{grid-template-columns:minmax(0,1fr)}
+.hunter>section,.h-vrow>*,.h-vright,.h-vinfo>*,.h-secrow>*{min-width:0}
+@media(max-width:900px){.h-vrow{grid-template-columns:minmax(0,1fr)}}
+.h-pill{max-width:100%;white-space:normal}
+@media(max-width:600px){.h-trail>div{font-size:10.5px;padding:4px 1px}.h-trail small{font-size:9px}}
+@media(max-width:600px){.hunter-sub{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}}
+@media(max-width:520px){.h-secrow{grid-template-columns:1fr}.h-sec .h-val{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.h-trail>div{font-size:11.5px}.h-trail small{font-size:10px}}
