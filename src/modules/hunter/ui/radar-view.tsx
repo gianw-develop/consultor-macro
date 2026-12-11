@@ -247,13 +247,14 @@ export function RadarView({ r }: { r: Reading }) {
 
       <Stop id="p7" n={7} eyebrow="El recuento" title="El recuento: ¿hay tendencia para cazar?" take={r.takes.p7} next={["p8", "qué viene"]}>
         <div className="h-answer"><span className="lbl">Veredicto</span><p className="big"><span className={`h-pill ${r.verdict.tone}`}>{r.verdict.label}</span> {r.verdict.sub && <span className="h-pill warn">{r.verdict.sub}</span>}</p>
-          <p>Primero mandan los adelantados (M04: 3 o más alineados); luego, la confirmación completa del M20. Hoy {r.lead.bear.length} adelantados en contra y {r.lead.bull.length} a favor; {r.verdict.red} de 7 familias en contra.</p></div>
+          <p>Primero mandan los adelantados (M04: 3 o más hacia un lado y más que hacia el otro), el precio decide cuándo actuar y la fase del ciclo (M03) da la convicción; la confirmación completa llega con el M20. Hoy: {r.lead.bear.length} adelantados en contra, {r.lead.bull.length} a favor; fase {r.phase.n} de 4, {r.phase.name.toLowerCase()}.</p></div>
         <div className="h-row h-tally" data-balance="140">
-          <div><b style={{ color: "var(--bear)" }}>{r.verdict.red}</b><span className="muted">en contra</span></div>
-          <div><b style={{ color: "var(--warn)" }}>{r.verdict.mixed}</b><span className="muted">en alerta</span></div>
-          <div><b style={{ color: "var(--bull)" }}>{r.verdict.green}</b><span className="muted">a favor</span></div>
-          <div><b style={{ color: "var(--flat)" }}>{r.verdict.neutral}</b><span className="muted">neutral</span></div>
+          <div><b style={{ color: "var(--bear)" }}>{r.lead.bear.length}</b><span className="muted">adelantados en contra</span></div>
+          <div><b style={{ color: "var(--flat)" }}>{r.lead.neutral.length}</b><span className="muted">sin voto</span></div>
+          <div><b style={{ color: "var(--bull)" }}>{r.lead.bull.length}</b><span className="muted">adelantados a favor</span></div>
+          <div><b style={{ color: `var(--${r.lead.price === "bear" ? "bear" : r.lead.price === "bull" ? "bull" : "flat"})` }}>{r.lead.price === "bear" ? "Bajista" : r.lead.price === "bull" ? "Alcista" : "Neutro"}</b><span className="muted">precio: {r.lead.priceNote}</span></div>
         </div>
+        <h3 style={{ fontSize: 15, marginTop: 4 }}>Las 7 familias (contexto: {r.verdict.red} en contra, {r.verdict.mixed} en alerta, {r.verdict.green} a favor, {r.verdict.neutral} neutral)</h3>
         <div className="h-famlist">{r.families.map(f => <div key={f.id}><span style={{ fontWeight: 500 }}>{f.name}</span><span className={`h-pill ${FAM_TONE[f.tone]}`}>{FAM_LABEL[f.tone]} · {f.note}</span></div>)}</div>
         <h3 style={{ fontSize: 17, marginTop: 8 }}>Las fórmulas del método</h3>
         <div className="h-row" data-balance="300">
