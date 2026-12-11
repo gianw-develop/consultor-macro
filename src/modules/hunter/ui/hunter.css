@@ -186,3 +186,10 @@ textarea.h-input{resize:vertical}
 .h-cuerda{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .h-cuerda>div{display:grid;gap:12px;align-content:start;min-width:0}
 @media(max-width:760px){.h-cuerda{grid-template-columns:1fr}}
+/* Distancia a la regla del −10 */
+.h-roc{display:grid;grid-template-columns:62px 1fr 44px;align-items:center;gap:10px;font-size:13.5px}
+.h-roc-track{position:relative;height:10px;border-radius:99px;background:#1b232a;overflow:visible}
+.h-roc-track i{position:absolute;right:auto;left:0;top:0;bottom:0;border-radius:99px}
+.h-roc-track b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--bear);transform:translateX(-2px)}
+.h-roc em{font-style:normal;text-align:right}
+.h-card .lbl{font:500 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}

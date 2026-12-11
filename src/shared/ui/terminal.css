@@ -74,9 +74,15 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 /* App del iPhone (pantalla de inicio): algunas versiones de iOS dan 0 en la zona segura;
    se reservan al menos 60 px para la hora y la isla dinámica. */
 @media (display-mode: standalone) and (max-width:600px){
- .terminal-theme .app-header{padding-top:calc(max(env(safe-area-inset-top,0px),60px) + 8px)}
+ .terminal-theme .app-header{padding-top:calc(max(env(safe-area-inset-top,0px),60px) + 14px)}
  body::before{height:max(env(safe-area-inset-top,0px),60px)}
  .hunter-sub{top:max(env(safe-area-inset-top,0px),60px)!important}
+}
+/* iPad (y tabletas) a pantalla completa: la barra de la hora no debe tapar el logo ni los botones. */
+@media (display-mode: standalone) and (min-width:601px){
+ .terminal-theme .app-header{padding-top:calc(max(env(safe-area-inset-top,0px),32px) + 14px)}
+ body::before{height:max(env(safe-area-inset-top,0px),32px)}
+ .hunter-sub{top:max(env(safe-area-inset-top,0px),32px)!important}
 }
 /* Tirar hacia abajo para actualizar (solo app del iPhone a pantalla completa) */
 .ptr{position:fixed;top:env(safe-area-inset-top,0px);left:50%;z-index:70;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#101418;border:1px solid #2a3640;box-shadow:0 6px 18px rgba(0,0,0,.45);transform:translate(-50%,-56px);opacity:0;pointer-events:none}

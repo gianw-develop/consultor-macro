@@ -7,6 +7,7 @@ import { Balance } from "./balance";
 import { LeadMeter } from "./lead-meter";
 import { INFO } from "../content";
 import "./hunter.css";
+const INFO_FIN = [...INFO.xlfxlp, ...INFO.roc5].map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>);
 const INFO_ROT = INFO.rotation.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>);
 
 const TONE_LABEL = { bull: "Bueno para la bolsa", bear: "Malo para la bolsa", warn: "Alerta", flat: "Neutral" } as const;
@@ -58,6 +59,34 @@ function RotationCard({ r }: { r: Reading }) {
       <tr className="h-rot-total"><td><b>Semana</b></td>{[R.xlp5, R.xly5, R.ratio5].map((v, i) => { const bad = i === 0 ? v > 0 : v < 0, c = Math.abs(v) < 0.05 ? "var(--muted)" : bad ? "var(--bear)" : "var(--bull)"; return <td key={i} className="c"><b style={{ color: c }}>{fmt(v, 1, { sign: true, unit: " %" })}</b></td>; })}</tr>
     </tbody></table></div>
     <p className="muted" style={{ fontSize: 12.5 }}>Rojo: malo para la bolsa (XLP que sube, XLY o XLY/XLP que caen). Verde: lo contrario.</p>
+  </article>;
+}
+
+/** Lujo y financiero frente a básico (base 100, 60 sesiones) y su distancia a la regla del −10 (M17). */
+function FinCard({ r }: { r: Reading }) {
+  const P = r.rotation.pair, W = 560, H = 200, pad = 6, all = [...P.xly, ...P.xlf, 100];
+  const lo = Math.min(...all), hi = Math.max(...all), span = Math.max(hi - lo, 1), n = Math.max(P.d.length - 1, 1);
+  const x = (i: number) => pad + (W - 2 * pad - 70) * i / n, y = (v: number) => pad + (H - 2 * pad - 14) * (1 - (v - lo) / span);
+  const line = (a: number[]) => a.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const lab = (i: number) => new Date(`${P.d[i]}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
+  const bar = (name: string, v: number) => { const f = Number.isFinite(v) && v < 0 ? Math.min(-v / 10, 1) : 0, c = v <= -10 ? "var(--bear)" : v <= -7 ? "var(--warn)" : "var(--flat)";
+    return <div className="h-roc"><span>{name}</span><div className="h-roc-track"><i style={{ width: `${f * 100}%`, background: c }} /><b style={{ left: "100%" }} /></div><em className="mono" style={{ color: c }}>{fmt(v, 1)}</em></div>; };
+  return <article className={`h-card ${P.tone}`}>
+    <h3>Lujo y financiero frente a básico (diario)</h3>
+    <details className="h-info"><summary aria-label="Qué es">i</summary><dl className="x">{INFO_FIN}</dl></details>
+    <p style={{ fontSize: 14.5 }}><span className={`h-pill ${P.tone}`}>{P.reading}</span></p>
+    <svg className="h-spark" style={{ height: H }} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`XLY/XLP ${fmt(P.xly60, 1, { sign: true })} % y XLF/XLP ${fmt(P.xlf60, 1, { sign: true })} % en 60 sesiones`}>
+      <line x1={pad} x2={W - 70} y1={y(100)} y2={y(100)} stroke="var(--line)" strokeDasharray="4 3" />
+      <path d={line(P.xly)} fill="none" stroke="var(--warn)" strokeWidth={2} />
+      <path d={line(P.xlf)} fill="none" stroke="#5aa9e6" strokeWidth={2} />
+      <text x={W - 66} y={y(P.xly.at(-1) ?? 100) + 4} fontSize={11} fill="var(--warn)" fontFamily="var(--font-mono)">Lujo {fmt(P.xly60, 1, { sign: true })}%</text>
+      <text x={W - 66} y={y(P.xlf.at(-1) ?? 100) + (Math.abs((P.xlf.at(-1) ?? 0) - (P.xly.at(-1) ?? 0)) < span * 0.08 ? 16 : 4)} fontSize={11} fill="#5aa9e6" fontFamily="var(--font-mono)">Banca {fmt(P.xlf60, 1, { sign: true })}%</text>
+      {[0, Math.floor(n / 2), n].map(i => P.d[i] && <text key={i} x={x(i)} y={H - 2} textAnchor={i === 0 ? "start" : i === n ? "end" : "middle"} fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">{lab(i)}</text>)}
+    </svg>
+    <p className="muted" style={{ fontSize: 13 }}><b style={{ color: "var(--warn)" }}>━ XLY/XLP · lujo</b> · <b style={{ color: "#5aa9e6" }}>━ XLF/XLP · bancos</b> · base 100 hace 60 sesiones. En 5 sesiones: lujo {fmt(P.xly5, 1, { sign: true, unit: " %" })}, bancos {fmt(P.xlf5, 1, { sign: true, unit: " %" })}.</p>
+    <p className="lbl" style={{ marginTop: 4 }}>Distancia a la regla del −10 (ROC 5 semanas, M17)</p>
+    {bar("Lujo", P.roc5.xly)}{bar("Bancos", P.roc5.xlf)}
+    <p className="muted" style={{ fontSize: 12.5 }}>La barra se llena hacia −10. Si las dos llegan a −10 a la vez, es la confirmación de venta del M20.</p>
   </article>;
 }
 
@@ -199,7 +228,7 @@ export function RadarView({ r }: { r: Reading }) {
         <div className="h-row" data-balance="250">{r.cards.p4.filter(c => ["xlyxlp", "xly", "xlp"].includes(c.id)).map(c => <InfoCard key={c.id} c={c} />)}</div>
         <div className="h-row" data-balance="250">
           <RotationCard r={r} />
-          {r.cards.p4.filter(c => c.id === "xlfxlp").map(c => <InfoCard key={c.id} c={c} />)}
+          <FinCard r={r} />
         </div>
         <h3 className="muted" style={{ fontSize: 15 }}>Mapa de sectores: dónde está el dinero</h3>
         <div className="h-panel"><div className="h-scroll"><table className="h-heat"><thead><tr><th>Sector</th><th>1 día</th><th>1 semana</th><th>1 mes</th></tr></thead><tbody>

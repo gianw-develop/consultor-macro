@@ -69,7 +69,9 @@ export type Lead = {
   gauges: Gauge[];
 };
 export type RotationDay = { d: string; xlp: number; xlpCh: number; xly: number; xlyCh: number; ratio: number; ratioCh: number };
-export type Rotation = { days: RotationDay[]; xlp5: number; xly5: number; ratio5: number; streak: number; ratioVsE20: number; alert: { tone: CardTone; title: string; text: string } };
+export type Rotation = { days: RotationDay[]; xlp5: number; xly5: number; ratio5: number; streak: number; ratioVsE20: number; alert: { tone: CardTone; title: string; text: string };
+  /** Lujo y financiero frente a básico, base 100 hace 60 sesiones, y su distancia a la regla del −10 (ROC 5 semanal, M17). */
+  pair: { d: string[]; xly: number[]; xlf: number[]; xly60: number; xlf60: number; xly5: number; xlf5: number; roc5: { xly: number; xlf: number }; reading: string; tone: CardTone } };
 export type Reading = {
   asOf: string; fetchedAt: string; live: boolean;
   /** Techo del rango objetivo de la Fed (%). */
@@ -367,7 +369,22 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       : ratio5 >= 2.5 ? { tone: "bull" as CardTone, title: "El lujo gana a lo básico", text: `XLY/XLP ${fmt(ratio5, 1, { sign: true, unit: " %" })} en 5 sesiones: vuelve el apetito por el riesgo. Si la macro no acompaña, suele ser rebote.` }
       : xlp5 <= -2 && xly5 <= -2 ? { tone: "warn" as CardTone, title: "Caen los dos: venta general", text: `XLP ${fmt(xlp5, 1, { sign: true, unit: " %" })} y XLY ${fmt(xly5, 1, { sign: true, unit: " %" })} en 5 sesiones: se vende de todo, no es rotación. Suele darse cerca de los mínimos.` }
       : { tone: "flat" as CardTone, title: "Sin rotación clara", text: `XLP ${fmt(xlp5, 1, { sign: true, unit: " %" })}, XLY ${fmt(xly5, 1, { sign: true, unit: " %" })} y XLY/XLP ${fmt(ratio5, 1, { sign: true, unit: " %" })} en 5 sesiones.` };
-    return { days, xlp5, xly5, ratio5, streak, ratioVsE20, alert };
+    // Las dos patas de la regla del −10, en diario y juntas.
+    const xlfM = new Map(close("XLF").map(p => [p.period, p.value]));
+    const both2 = both.filter(x => xlfM.has(x.d)).slice(-61);
+    const b0 = both2[0], rebase = (v: number, v0: number) => v / v0 * 100;
+    const pairD = both2.map(x => x.d), pairY = both2.map(x => rebase(x.ratio, b0?.ratio ?? 1)), pairF = both2.map(x => rebase(xlfM.get(x.d)! / x.xlp, b0 ? xlfM.get(b0.d)! / b0.xlp : 1));
+    const ch = (a: number[], n: number) => a.length > n ? (a[a.length - 1] / a[a.length - 1 - n] - 1) * 100 : 0;
+    const y5p = ch(pairY, 5), f5p = ch(pairF, 5), y60 = (pairY.at(-1) ?? 100) - 100, f60 = (pairF.at(-1) ?? 100) - 100;
+    const roc5 = { xly: last(rocI)?.value ?? NaN, xlf: last(rocF)?.value ?? NaN };
+    const pairTone: CardTone = y5p <= -1.5 && f5p <= -1.5 ? "bear" : y5p >= 1.5 && f5p >= 1.5 ? "bull" : (y5p <= -1.5 || f5p <= -1.5) ? "warn" : "flat";
+    const reading = y5p <= -1.5 && f5p <= -1.5 ? "Caen los dos ratios: rotación defensiva amplia (consumo y bancos a la vez)."
+      : y5p <= -1.5 ? "Cae el lujo y el financiero aguanta: la rotación es solo del consumo."
+      : f5p <= -1.5 ? "Caen los bancos y el lujo aguanta: aviso desde el crédito."
+      : y5p >= 1.5 && f5p >= 1.5 ? "Suben los dos: el dinero vuelve al ciclo."
+      : "Sin rotación clara entre lujo, bancos y básico esta semana.";
+    const pair = { d: pairD, xly: pairY, xlf: pairF, xly60: y60, xlf60: f60, xly5: y5p, xlf5: f5p, roc5, reading, tone: pairTone };
+    return { days, xlp5, xly5, ratio5, streak, ratioVsE20, alert, pair };
   })();
 
   const answers: Reading["answers"] = {
