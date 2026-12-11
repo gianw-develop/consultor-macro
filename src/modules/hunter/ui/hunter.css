@@ -182,3 +182,7 @@ textarea.h-input{resize:vertical}
 }
 .h-heat.h-rot{min-width:0}
 @media(max-width:600px){.h-heat{min-width:0}}
+/* La cuerda: dos columnas equilibradas, cada tarjeta con la altura de su contenido */
+.h-cuerda{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.h-cuerda>div{display:grid;gap:12px;align-content:start;min-width:0}
+@media(max-width:760px){.h-cuerda{grid-template-columns:1fr}}

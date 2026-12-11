@@ -84,10 +84,11 @@ export function Quadrant({ regime, compact = false }: { regime: Reading["regime"
   </svg>;
 }
 
-export function Bars({ items, height = 90, label }: { items: { label?: string; values: number[]; colors: string[] }[]; height?: number; label: string }) {
-  const W = 300, H = height, max = Math.max(1, ...items.flatMap(g => g.values.map(Math.abs))), zero = H / 2, n = items.length;
+export function Bars({ items, height = 90, width = 300, label, refs = [] }: { items: { label?: string; values: number[]; colors: string[] }[]; height?: number; width?: number; label: string; refs?: { value: number; text: string; color: string }[] }) {
+  const W = width, H = height, max = Math.max(1, ...items.flatMap(g => g.values.map(Math.abs))), zero = H / 2, n = items.length;
   return <svg className="h-spark" style={{ height }} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
     <line x1={0} x2={W} y1={zero} y2={zero} stroke="var(--line)" />
+    {refs.filter(r => Math.abs(r.value) <= max).map(r => { const y = zero - (H / 2 - 14) * r.value / max; return <g key={r.text}><line x1={0} x2={W} y1={y} y2={y} stroke={`var(${r.color})`} strokeDasharray="4 3" strokeWidth={0.8} /><text x={W - 2} y={y - 3} textAnchor="end" fontSize={8} fill={`var(${r.color})`} fontFamily="var(--font-mono)">{r.text}</text></g>; })}
     {items.map((g, i) => { const bw = (W - 10) / n; return <g key={i}>
       {g.values.map((v, j) => { const w = bw / g.values.length - 3, x = 5 + i * bw + j * (w + 2), h = (H / 2 - 14) * Math.abs(v) / max; return <rect key={j} x={x} y={v >= 0 ? zero - h : zero} width={Math.max(w, 1)} height={Math.max(h, 1)} rx={1} style={{ fill: `var(${g.colors[j]})` }} />; })}
       {g.label && <text x={5 + i * bw + bw / 2} y={H - 2} textAnchor="middle" fontSize={9} fill="var(--muted)" fontFamily="var(--font-mono)">{g.label}</text>}
