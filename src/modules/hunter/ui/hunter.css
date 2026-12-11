@@ -165,3 +165,5 @@ textarea.h-input{resize:vertical}
 .h-leadlist li.bear{color:var(--bear);border-color:color-mix(in srgb,var(--bear) 40%,transparent)}
 .h-leadlist li.bull{color:var(--bull);border-color:color-mix(in srgb,var(--bull) 40%,transparent)}
 .h-vrow>.h-answer>p:last-child{margin-top:auto}
+.h-gauge{border-left-width:3px}
+.h-gauge.bull{border-left-color:var(--bull)}.h-gauge.bear{border-left-color:var(--bear)}.h-gauge.warn{border-left-color:var(--warn)}.h-gauge.flat{border-left-color:var(--flat)}

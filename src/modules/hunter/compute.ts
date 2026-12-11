@@ -54,6 +54,8 @@ export type Formulas = { buy: Step[]; buyFilter: Step; buyBoost: Step[]; sell: S
 export type LeadVote = { id: string; label: string; detail: string; source: string };
 /** M03: fase del ciclo por el nivel del CLI del G7 frente a 100 y su dirección. */
 export type Phase = { n: 1 | 2 | 3 | 4; name: string; level: number; state: string; favors: string; peak: boolean };
+/** Termómetros que no votan: el líder del Nasdaq (SOX) y el petróleo (alivio o presión para la inflación). */
+export type Gauge = { id: string; title: string; now: string; state: string; tone: CardTone; text: string };
 export type Lead = {
   bear: LeadVote[]; bull: LeadVote[];
   /** Adelantados sin voto hoy (ni a favor ni en contra). */
@@ -63,6 +65,8 @@ export type Lead = {
   against: string | null;
   /** Próxima reunión de la Fed y lo que descuenta el bono a 2 años (M07 · M13). */
   fedNext: { date: string; text: string } | null;
+  /** Termómetros (no votan): SOX y petróleo. */
+  gauges: Gauge[];
 };
 export type Reading = {
   asOf: string; fetchedAt: string; live: boolean;
@@ -196,6 +200,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const s50 = last(ema(spxD, 50))?.value ?? NaN, s200 = last(ema(spxD, 200))?.value ?? NaN, sNow = last(spxD)?.value ?? NaN;
   const spxMax = Math.max(...tail(spxD, 252).map(p => p.value)), spxMaxDate = tail(spxD, 252).find(p => p.value === spxMax)?.period;
   const sox = close("^SOX"), soxNow = last(sox)?.value ?? NaN;
+  const oilNow0 = last(close("CL=F"))?.value ?? NaN, oilE500 = last(ema(close("CL=F"), 50))?.value ?? NaN, oil1m0 = change(close("CL=F"), 21) ?? 0;
   const sWeek = change(weekly(spxD), 1);
   const priceTone: CardTone = sNow < s200 ? "bear" : sNow < s50 ? "warn" : "bull";
 
@@ -283,6 +288,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       { id: "pcecore", title: "PCE subyacente", now: fmt(last(pceCY)?.value, 2, { unit: " %" }), prev: `antes ${fmt(last(pceCY, 2)?.value, 2, { unit: " %" })}`, tone: (last(pceCY)?.value ?? 0) > (last(pceCY, 2)?.value ?? 0) ? "bear" : "warn", act: "Mensual", today: (last(pceCY)?.value ?? 0) > (last(pceCY, 2)?.value ?? 0) ? "Sin energía ni alimentos también acelera: la subida no es solo por el petróleo." : "La inflación de fondo se modera.", info: INFO.pcecore, spark: [sp(tail(pceCY, 13), "--bear")] },
       { id: "sticky", title: "Sticky CPI · inflación pegajosa", now: fmt(stNow, 2, { unit: " %" }), prev: `antes ${fmt(stPrev, 2, { unit: " %" })}`, tone: stNow > stPrev ? "bear" : "warn", act: "Mensual · junto al IPC", today: stNow - stPrev > 0.15 ? "Salta en un solo mes: la inflación se está incrustando." : stNow > stPrev ? "Sube poco a poco." : "Se modera: buena señal para la Fed.", info: INFO.sticky, spark: [sp(tail(sticky, 13), "--bear")] },
       { id: "cpi", title: "IPC frente a su EMA 10", now: fmt(cpiNow, 2, { unit: " %" }), prev: `media ${fmt(cpiEma, 2, { unit: " %" })}`, tone: cpiNow > cpiEma ? "bear" : "bull", act: `Mensual · ${nx("ipc", "dato de " + month(last(cpiY)?.period))}`, today: `${cpiNow > cpiEma ? "Por encima" : "Por debajo"} de su media (línea discontinua). El máximo de los últimos 12 meses, ${fmt(cpiMax12, 2, { unit: " %" })}, es el nivel que no debe romper.`, info: INFO.cpi, spark: [sp(tail(cpiY, 13), "--bear"), sp(tail(cpiE, 13), "--muted")] },
+      { id: "oil", title: "Petróleo WTI · el canal de la energía", now: `${fmt(oilNow0, 1)} $`, prev: `media de 50 ${fmt(oilE500, 1)} $`, tone: oilNow0 < oilE500 && oil1m0 < 0 ? "bull" : oilNow0 > oilE500 && oil1m0 > 0 ? "bear" : "flat", act: "Diario · termómetro, no vota", today: oilNow0 < oilE500 && oil1m0 < 0 ? `Baja (${fmt(oil1m0, 1, { sign: true, unit: " %" })} en un mes): alivia la inflación y la presión sobre la Fed.` : oilNow0 > oilE500 && oil1m0 > 0 ? `Sube (${fmt(oil1m0, 1, { sign: true, unit: " %" })} en un mes): aviva la inflación.` : `Sin dirección clara (${fmt(oil1m0, 1, { sign: true, unit: " %" })} en un mes).`, info: INFO.oil, spark: [sp(weekly(close("CL=F")).slice(-52), "--warn"), sp(weekly(ema(close("CL=F"), 50)).slice(-52), "--muted")] },
       { id: "y2", title: "Bono a 2 años frente a la Fed", now: fmt(y2Now, 2, { unit: " %" }), prev: `Fed ${fmt(fedNow, 2, { unit: " %" })}`, tone: gap > 0.25 ? "bear" : gap < -0.25 ? "bull" : "flat", act: "Diario", today: `${fmt(gap, 2, { sign: true })} frente al tipo de la Fed: ${gap > 0.25 ? `el mercado espera unas ${Math.max(1, Math.round(gap / 0.25))} subidas de 25 puntos básicos` : gap < -0.25 ? `el mercado espera unas ${Math.max(1, Math.round(-gap / 0.25))} bajadas` : "sin cambios esperados"}.`, info: INFO.y2, spark: [sp(y2Spark, "--bear"), sp(fedSpark, "--muted")] },
     ],
     p3: [
@@ -395,14 +401,33 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   // M04: al menos 3 alineados hacia un lado y más que hacia el otro (validado mar–dic 2026 frente a márgenes de 2 y 3).
   const side: Lead["side"] = bearV.length >= 3 && bearV.length > bullV.length ? "bear" : bullV.length >= 3 && bullV.length > bearV.length ? "bull" : null;
   // Divergencia macro-precio (M04): el precio rebota y los adelantados siguen en contra (o al revés).
-  const ndxD = Y("^NDX"), ndxNow = last(ndxD)?.value ?? NaN, ndxM = tail(ndxD, 22).map(p => p.value);
-  const ndxLow = Math.min(...ndxM), ndxHigh = Math.max(...ndxM);
-  const against = side === "bear" && ndxNow / ndxLow - 1 >= 0.04 ? `Rebote sin macro: el Nasdaq sube ${fmt((ndxNow / ndxLow - 1) * 100, 1)} % desde su mínimo del mes y los adelantados no lo acompañan. Zona de venta mientras no cierre sobre sus medias.`
-    : side === "bull" && 1 - ndxNow / ndxHigh >= 0.04 ? `Caída sin macro: el Nasdaq cede ${fmt((1 - ndxNow / ndxHigh) * 100, 1)} % desde su máximo del mes y los adelantados siguen a favor. Zona de compra mientras aguante sus medias.`
+  // La zona de venta es el rebote que llega a la resistencia (EMA 50) sin que la macro acompañe, como el 3-dic;
+  // cerca del mínimo y lejos de la media no se vende (se espera el rebote).
+  const ndxD = Y("^NDX"), ndxNow = last(ndxD)?.value ?? NaN, ndxE50 = last(ema(ndxD, 50))?.value ?? NaN, ndxW = tail(ndxD, 11).map(p => p.value);
+  const ndxLow = Math.min(...ndxW), ndxHigh = Math.max(...ndxW), toE50 = ndxNow / ndxE50 - 1;
+  const against = side === "bear" && toE50 < 0 && toE50 >= -0.03 && ndxNow / ndxLow - 1 >= 0.04 ? `Rebote sin macro: el Nasdaq sube ${fmt((ndxNow / ndxLow - 1) * 100, 1)} % desde su mínimo reciente y llega a su EMA 50 (${fmt(ndxE50, 0)}) sin que los adelantados lo acompañen. Zona de venta mientras no cierre por encima.`
+    : side === "bull" && toE50 > 0 && toE50 <= 0.03 && 1 - ndxNow / ndxHigh >= 0.04 ? `Caída sin macro: el Nasdaq cede ${fmt((1 - ndxNow / ndxHigh) * 100, 1)} % desde su máximo reciente hasta su EMA 50 (${fmt(ndxE50, 0)}) y los adelantados siguen a favor. Zona de compra mientras aguante.`
+    : side === "bear" && toE50 < -0.03 ? `El Nasdaq está ${fmt(toE50 * 100, 1)} % por debajo de su EMA 50 (${fmt(ndxE50, 0)}): lejos de la zona de venta. No vender aquí abajo; esperar el rebote hacia la media.`
     : null;
   const nextFomc = [...(raw.releases?.fomc ?? []), ...FOMC_FALLBACK].filter(d => d >= asOf).sort()[0];
   const fedNext = nextFomc ? { date: nextFomc, text: gap > 0.25 ? `el bono a 2 años descuenta subida (unas ${Math.max(1, Math.round(gap / 0.25))} de 25 pb en total)` : gap < -0.25 ? `el bono a 2 años descuenta bajada (unas ${Math.max(1, Math.round(-gap / 0.25))} de 25 pb)` : "el bono a 2 años no descuenta cambios" } : null;
-  const lead: Lead = { bear: bearV, bull: bullV, neutral: neutralV, price, priceNote, side, against, fedNext };
+  // Termómetros: el SOX frente a su último mínimo y su media de 50; el petróleo frente a su media de 50 y su cambio en un mes.
+  const soxPrevLow = (() => { const w = sox.slice(-41, -1); if (!w.length) return null; const m = w.reduce((a, b) => b.value < a.value ? b : a); return m; })();
+  const soxE50 = last(ema(sox, 50))?.value ?? NaN;
+  const soxGauge: Gauge = soxPrevLow && soxNow < soxPrevLow.value
+    ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Rompe su mínimo", tone: "bear", text: `Cierra por debajo de su mínimo del ${day(soxPrevLow.period)} (${fmt(soxPrevLow.value, 0)}): el líder sigue cayendo y suele arrastrar al Nasdaq.` }
+    : soxNow > soxE50
+    ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Recupera su media", tone: "bull", text: `Por encima de su media de 50 (${fmt(soxE50, 0)}): el líder respira.` }
+    : soxPrevLow && soxNow / soxPrevLow.value - 1 <= 0.06
+    ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Prueba su mínimo", tone: "warn", text: `A ${fmt((soxNow / soxPrevLow.value - 1) * 100, 1)} % de su mínimo del ${day(soxPrevLow.period)} (${fmt(soxPrevLow.value, 0)}). Si aguanta, suele venir un rebote del Nasdaq; si lo rompe, otra bajada.` }
+    : { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Bajo su media", tone: "bear", text: `${fmt((soxNow / soxE50 - 1) * 100, 1)} % por debajo de su media de 50 (${fmt(soxE50, 0)}).` };
+  const oil = close("CL=F"), oilNow = last(oil)?.value ?? NaN, oilE50 = last(ema(oil, 50))?.value ?? NaN, oil1m = change(oil, 21) ?? 0;
+  const oilGauge: Gauge = oilNow < oilE50 && oil1m < 0
+    ? { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Baja: alivio", tone: "bull", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes y bajo su media de 50 (${fmt(oilE50, 1)} $): resta presión a la inflación y a la Fed.` }
+    : oilNow > oilE50 && oil1m > 0
+    ? { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Sube: presión", tone: "bear", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes y sobre su media de 50 (${fmt(oilE50, 1)} $): aviva la inflación y las subidas de la Fed.` }
+    : { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Sin dirección", tone: "flat", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes; media de 50 en ${fmt(oilE50, 1)} $.` };
+  const lead: Lead = { bear: bearV, bull: bullV, neutral: neutralV, price, priceNote, side, against, fedNext, gauges: [soxGauge, oilGauge] };
   // ── M03: fase del ciclo (nivel del CLI del G7 frente a 100 y su dirección) ──
   const g7Now = last(g7)?.value ?? NaN, steps3 = [1, 2, 3].map(k => (g7[g7.length - k]?.value ?? NaN) - (g7[g7.length - k - 1]?.value ?? NaN));
   const slowing = g7s > 0 && steps3[0] < steps3[1] && steps3[1] < steps3[2];
@@ -420,7 +445,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     if (m20Bear) verdict = { label: "Tendencia bajista confirmada", tone: "bear", sub: "M20: 3 señales y −10" };
     else if (side === "bear" && phase.n === 4) verdict = { label: "Sesgo bajista", tone: "bear", sub: "Contracción profunda: tarde para vender; liquidez para el suelo" };
     else if (side === "bear" && phase.n === 3 && price === "bear" && stag) verdict = { label: "Sesgo bajista · alta convicción", tone: "bear", sub: "Fase 3 + Estanflación + adelantados y precio: vender rebotes" };
-    else if (side === "bear") verdict = { label: "Sesgo bajista", tone: "bear", sub: price === "bear" ? (against ? "Rebote sin macro: zona de venta" : "Adelantados y precio: vender rebotes") : "Adelantados en contra; falta el precio" };
+    else if (side === "bear") verdict = { label: "Sesgo bajista", tone: "bear", sub: price === "bear" ? (against?.startsWith("Rebote sin macro") ? "Rebote sin macro: zona de venta" : "Adelantados y precio: vender rebotes") : "Adelantados en contra; falta el precio" };
     else if (side === "bull" && phase.n === 1 && price === "bull") verdict = { label: "Sesgo alcista · alta convicción", tone: "bull", sub: "Recuperación (fase 1) + adelantados y precio: comprar cíclicos" };
     else if (side === "bull") verdict = { label: "Sesgo alcista", tone: "bull", sub: price === "bull" ? "Adelantados y precio: comprar retrocesos" : "Adelantados a favor; falta el precio" };
   }

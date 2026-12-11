@@ -35,6 +35,7 @@ if (r.lead.bear.length) out.push(`  En contra: ${r.lead.bear.map(v => v.label).j
 if (r.lead.bull.length) out.push(`  A favor: ${r.lead.bull.map(v => v.label).join(", ")}`);
 if (r.lead.against) out.push(`>> ${r.lead.against}`);
 out.push(`Fase del ciclo (M03): ${r.phase.n} de 4 · ${r.phase.name} · CLI G7 ${r.phase.level.toFixed(2)}, ${r.phase.state}`);
+for (const g of r.lead.gauges) out.push(`Termómetro ${g.title}: ${g.now} · ${g.state} — ${g.text}`);
 if (r.lead.fedNext) out.push(`Próxima Fed (${day(r.lead.fedNext.date)}): ${r.lead.fedNext.text}.`);
 out.push(`Régimen: ${r.regime.name}${r.regime.toward ? `, desplazándose hacia ${r.regime.toward}` : ""}`);
 const d = e.daily;

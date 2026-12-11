@@ -253,3 +253,11 @@ test('M03 cycle phase: CLI G7 above 100 and flat in Nov 2026 = phase 3 (peak for
   assert.equal(d3.phase.n, 2); // el CLI de noviembre aún no se había publicado
   assert.match(d3.verdict.sub, /zona de venta|vender rebotes/);
 });
+
+test('SOX and oil are gauges next to the verdict: shown, but they never vote', () => {
+  const r = computeReading(baseline, breadth, false);
+  assert.deepEqual(r.lead.gauges.map(g => g.id), ['sox', 'oil']);
+  const voters = [...r.lead.bear, ...r.lead.bull, ...r.lead.neutral].map(v => v.id);
+  assert.ok(!voters.includes('sox') && !voters.includes('oil'));
+  assert.equal(voters.length, 8);
+});
