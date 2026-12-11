@@ -8,5 +8,9 @@ export function LeadMeter({ r }: { r: Reading }) {
       {L.bear.map(v => <span key={v.id} className="red" title={v.label} />)}{L.neutral.map(v => <span key={v.id} className="neutral" title={v.label} />)}{L.bull.map(v => <span key={v.id} className="green" title={v.label} />)}
     </div>
     <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>{n} adelantados: <b style={{ color: "var(--bear)" }}>{L.bear.length} en contra</b> · <b style={{ color: "var(--bull)" }}>{L.bull.length} a favor</b>{L.neutral.length ? <> · {L.neutral.length} sin voto ({L.neutral.map(v => `${v.label.toLowerCase()}: ${v.detail}`).join("; ")})</> : null} · precio: {L.priceNote}</p>
+    <ul className="h-leadlist">
+      {L.bear.map(v => <li key={v.id} className="bear">{v.label}</li>)}
+      {L.bull.map(v => <li key={v.id} className="bull">{v.label}</li>)}
+    </ul>
   </>;
 }

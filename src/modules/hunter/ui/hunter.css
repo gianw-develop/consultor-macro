@@ -150,6 +150,18 @@ textarea.h-input{resize:vertical}
 .h-bar em{font-style:normal;text-align:right}
 .h-tag{font-size:10px;margin-left:6px;padding:1px 5px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font-family:var(--font-mono)}
 /* Familias junto al veredicto: altura según su contenido (no la del panel del veredicto) */
-.h-vrow{align-items:start}
+.h-vrow{align-items:stretch}
+.h-vrow>.h-answer{align-content:start}
 .h-vrow>.h-row{align-content:flex-start}
 .h-vrow .h-fam{align-content:center;row-gap:2px}
+/* Veredicto: barras en una sola línea; columna derecha con familias + fase del ciclo + próxima Fed */
+.h-meter{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+.h-vright{display:grid;gap:12px;min-width:0;align-content:start}
+.h-vinfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.h-vinfo .h-panel{gap:6px}
+.h-vinfo .lbl{font:500 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.h-leadlist{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.h-leadlist li{font-size:12.5px;padding:3px 9px;border-radius:99px;border:1px solid var(--line)}
+.h-leadlist li.bear{color:var(--bear);border-color:color-mix(in srgb,var(--bear) 40%,transparent)}
+.h-leadlist li.bull{color:var(--bull);border-color:color-mix(in srgb,var(--bull) 40%,transparent)}
+.h-vrow>.h-answer>p:last-child{margin-top:auto}
