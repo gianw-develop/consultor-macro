@@ -167,3 +167,18 @@ textarea.h-input{resize:vertical}
 .h-vrow>.h-answer>p:last-child{margin-top:auto}
 .h-gauge{border-left-width:3px}
 .h-gauge.bull{border-left-color:var(--bull)}.h-gauge.bear{border-left-color:var(--bear)}.h-gauge.warn{border-left-color:var(--warn)}.h-gauge.flat{border-left-color:var(--flat)}
+/* Rotación diaria */
+.h-rot td,.h-rot th{padding:6px 8px}
+.h-rot small{font-size:11.5px}
+.h-rot-total td{border-top:1px solid var(--line)}
+/* Tablas diarias del paso 4: caben en el móvil sin empujar la página */
+.h-card{min-width:0}
+.h-rot{width:100%;table-layout:fixed}
+@media(max-width:600px){
+  .h-wide{display:none}
+  .h-rot td,.h-rot th{padding:5px 4px;font-size:12.5px}
+  .h-rot small{font-size:10.5px}
+  .h-heat td,.h-heat th{padding:6px 5px;font-size:12.5px}
+}
+.h-heat.h-rot{min-width:0}
+@media(max-width:600px){.h-heat{min-width:0}}

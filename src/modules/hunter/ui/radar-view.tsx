@@ -7,6 +7,7 @@ import { Balance } from "./balance";
 import { LeadMeter } from "./lead-meter";
 import { INFO } from "../content";
 import "./hunter.css";
+const INFO_ROT = INFO.rotation.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>);
 
 const TONE_LABEL = { bull: "Bueno para la bolsa", bear: "Malo para la bolsa", warn: "Alerta", flat: "Neutral" } as const;
 const FAM_TONE = { red: "bear", mixed: "warn", green: "bull", neutral: "flat" } as const;
@@ -41,6 +42,23 @@ function LeadPanel({ r }: { r: Reading }) {
     <div className="h-row" data-balance="300">{col(L.bear, "bear", "Adelantados en contra")}{col(L.bull, "bull", "Adelantados a favor")}</div>
     <p className="muted" style={{ fontSize: 13 }}>Regla del M04: Gregory exige al menos 3 indicadores alineados. Con 3 o más hacia un lado, y más que hacia el otro, hay sesgo; el precio decide cuándo actuar: {L.priceNote}. Validado de marzo a diciembre de 2026: de las 8 compras con adelantados y precio de acuerdo, 7 subían a 20 días; las 2 ventas de noviembre llegaron a −10,4 % y −7,7 %. Muestra pequeña.</p>
   </div>;
+}
+
+/** Alerta de rotación (5 sesiones) y tabla diaria de XLP, XLY y XLY/XLP. */
+function RotationCard({ r }: { r: Reading }) {
+  const R = r.rotation, wd = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", timeZone: "UTC" }).replace(".", "");
+  const cell = (v: number, ch: number, d: number, bad: "up" | "down") => { const c = Math.abs(ch) < 0.05 ? "var(--muted)" : (ch > 0) === (bad === "up") ? "var(--bear)" : "var(--bull)"; return <td className="c"><span className="mono">{fmt(v, d)}</span><br /><small style={{ color: c }}>{fmt(ch, 1, { sign: true, unit: " %" })}</small></td>; };
+  return <article className={`h-card ${R.alert.tone}`}>
+    <h3>Alerta de rotación · 5 sesiones</h3>
+    <details className="h-info"><summary aria-label="Qué es la alerta de rotación">i</summary><dl className="x">{INFO_ROT}</dl></details>
+    <p style={{ fontSize: 16 }}><span className={`h-pill ${R.alert.tone}`}>{R.alert.title}</span></p>
+    <p className="h-today" style={{ marginTop: 0 }}>{R.alert.text}</p>
+    <div className="h-scroll"><table className="h-heat h-rot"><thead><tr><th>Día</th><th>XLP<span className="h-wide"> · básico</span></th><th>XLY<span className="h-wide"> · lujo</span></th><th>XLY/XLP</th></tr></thead><tbody>
+      {R.days.map(x => <tr key={x.d}><td>{wd(x.d)}</td>{cell(x.xlp, x.xlpCh, 2, "up")}{cell(x.xly, x.xlyCh, 2, "down")}{cell(x.ratio, x.ratioCh, 3, "down")}</tr>)}
+      <tr className="h-rot-total"><td><b>Semana</b></td>{[R.xlp5, R.xly5, R.ratio5].map((v, i) => { const bad = i === 0 ? v > 0 : v < 0, c = Math.abs(v) < 0.05 ? "var(--muted)" : bad ? "var(--bear)" : "var(--bull)"; return <td key={i} className="c"><b style={{ color: c }}>{fmt(v, 1, { sign: true, unit: " %" })}</b></td>; })}</tr>
+    </tbody></table></div>
+    <p className="muted" style={{ fontSize: 12.5 }}>Rojo: malo para la bolsa (XLP que sube, XLY o XLY/XLP que caen). Verde: lo contrario.</p>
+  </article>;
 }
 
 function ChangeList({ list, empty }: { list: Change[]; empty: string }) {
@@ -178,11 +196,15 @@ export function RadarView({ r }: { r: Reading }) {
       </Stop>
 
       <Stop id="p4" n={4} eyebrow="Sectores" title="¿Hacia dónde va el dinero?" answer={r.answers.p4} take={r.takes.p4} next={["p5", "la cuerda"]}>
-        <div className="h-row" data-balance="250">{r.cards.p4.map(c => <InfoCard key={c.id} c={c} />)}</div>
+        <div className="h-row" data-balance="250">{r.cards.p4.filter(c => ["xlyxlp", "xly", "xlp"].includes(c.id)).map(c => <InfoCard key={c.id} c={c} />)}</div>
+        <div className="h-row" data-balance="250">
+          <RotationCard r={r} />
+          {r.cards.p4.filter(c => c.id === "xlfxlp").map(c => <InfoCard key={c.id} c={c} />)}
+        </div>
         <h3 className="muted" style={{ fontSize: 15 }}>Mapa de sectores: dónde está el dinero</h3>
-        <div className="h-panel"><div className="h-scroll"><table className="h-heat"><thead><tr><th>Sector</th><th>1 mes</th><th>3 meses</th><th>Desde el techo del S&amp;P</th></tr></thead><tbody>
-          {r.sectors.map(s => <tr key={s.sym}><td style={{ color: s.kind === "defensive" ? "var(--amber)" : s.kind === "cyclical" ? "var(--bull)" : undefined }}><b className="mono">{s.sym}</b> {s.name}</td>{[s.m1, s.m3, s.peak].map((v, i) => { const a = Math.min(Math.abs(v) / 15, 1), c = v >= 0 ? "var(--bull)" : "var(--bear)"; return <td key={i} className="c" style={{ color: c, background: `color-mix(in srgb, ${c} ${Math.round(a * 28)}%, transparent)` }}>{fmt(v, 1, { sign: true, unit: " %" })}</td>; })}</tr>)}
-        </tbody></table></div><p className="muted" style={{ fontSize: 13 }}>Ordenado por 3 meses y reordenado en cada actualización: arriba, lo que más sube; abajo, lo que más cae. <span style={{ color: "var(--amber)" }}>■ Defensivos</span> · <span style={{ color: "var(--bull)" }}>■ Cíclicos</span> · sin color: energía e inmobiliario (no entran en ninguno de los dos grupos del método).</p></div>
+        <div className="h-panel"><div className="h-scroll"><table className="h-heat"><thead><tr><th>Sector</th><th>1 día</th><th>1 semana</th><th>1 mes</th></tr></thead><tbody>
+          {r.sectors.map(s => <tr key={s.sym}><td style={{ color: s.kind === "defensive" ? "var(--amber)" : s.kind === "cyclical" ? "var(--bull)" : undefined }}><b className="mono">{s.sym}</b> {s.name}</td>{[s.d1, s.w1, s.m1].map((v, i) => { const a = Math.min(Math.abs(v) / [3, 6, 12][i], 1), c = v >= 0 ? "var(--bull)" : "var(--bear)"; return <td key={i} className="c" style={{ color: c, background: `color-mix(in srgb, ${c} ${Math.round(a * 28)}%, transparent)` }}>{fmt(v, 1, { sign: true, unit: " %" })}</td>; })}</tr>)}
+        </tbody></table></div><p className="muted" style={{ fontSize: 13 }}>Ordenado por la semana (5 sesiones) y reordenado en cada actualización: arriba, lo que más sube; abajo, lo que más cae. <span style={{ color: "var(--amber)" }}>■ Defensivos</span> · <span style={{ color: "var(--bull)" }}>■ Cíclicos</span> · sin color: energía e inmobiliario (no entran en ninguno de los dos grupos del método).</p></div>
       </Stop>
 
       <Stop id="p5" n={5} eyebrow="La cuerda" title="La cuerda: ¿cuántos tiran del mercado?" answer={r.answers.p5} take={r.takes.p5} next={["p6", "¿qué dice el precio?"]}>

@@ -256,8 +256,21 @@ test('M03 cycle phase: CLI G7 above 100 and flat in Nov 2026 = phase 3 (peak for
 
 test('SOX and oil are gauges next to the verdict: shown, but they never vote', () => {
   const r = computeReading(baseline, breadth, false);
-  assert.deepEqual(r.lead.gauges.map(g => g.id), ['sox', 'oil']);
+  assert.deepEqual(r.lead.gauges.map(g => g.id), ['rot', 'sox', 'oil']);
   const voters = [...r.lead.bear, ...r.lead.bull, ...r.lead.neutral].map(v => v.id);
   assert.ok(!voters.includes('sox') && !voters.includes('oil'));
   assert.equal(voters.length, 8);
+});
+
+test('step 4 is daily: XLY, XLP and XLF/XLP cards, a 5-session rotation alert, and the slow cards are hidden but still vote', () => {
+  const { knownOn, breadthOn } = require('../.foundation-test-build/modules/hunter/evolution.js');
+  const r = computeReading(baseline, breadth, false);
+  const shown = r.cards.p4.filter(c => !c.hidden).map(c => c.id);
+  assert.deepEqual(shown, ['xlyxlp', 'xly', 'xlp', 'xlfxlp']);
+  assert.ok(r.cards.p4.find(c => c.id === 'roc12').hidden && r.lead.bear.concat(r.lead.bull).some(v => v.id === 'roc12'));
+  assert.equal(r.rotation.days.length, 5);
+  // 8-dic: el XLP sube y el XLY cae en 5 sesiones → rotación defensiva
+  const d8 = computeReading(knownOn(baseline, '2026-12-08'), breadthOn(breadth, '2026-12-08'), true);
+  assert.equal(d8.rotation.alert.tone, 'bear');
+  assert.ok(r.sectors.every(s => Number.isFinite(s.d1) && Number.isFinite(s.w1)));
 });

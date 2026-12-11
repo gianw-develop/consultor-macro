@@ -91,7 +91,11 @@ export function diffReadings(before: Reading, now: Reading): Change[] {
     if (was === undefined || was === s.ok) continue;
     out.push({ kind: "step", label: `${s.group} · ${s.label.replace(/^Filtro:\s*/i, "")}`, from: "", to: s.ok ? "ahora se cumple" : "ya no se cumple", effect: s.ok === (s.side === "bull") ? "bull" : "bear" });
   }
-  const cards = (r: Reading) => Object.values(r.cards).flat();
+  // Rotación diaria: el cambio de alerta cuenta como suceso.
+  if (before.rotation && now.rotation && before.rotation.alert.title !== now.rotation.alert.title) out.push({ kind: "event", label: `Rotación XLY/XLP (5 sesiones)`, from: before.rotation.alert.title.replace(/^Alerta: /, ""), to: now.rotation.alert.title.replace(/^Alerta: /, ""), effect: now.rotation.alert.tone === "bull" || (before.rotation.alert.tone === "bear" && now.rotation.alert.tone !== "bear") ? "bull" : "bear" });
+  // Las tarjetas ocultas (lentas) y las diarias de precio no se cuentan: las primeras viven en las fórmulas y las segundas en la alerta de rotación.
+  const DAILY = new Set(["xly", "xlp", "xlfxlp"]);
+  const cards = (r: Reading) => Object.values(r.cards).flat().filter(c => !c.hidden && !DAILY.has(c.id));
   const prevCards = new Map(cards(before).map(c => [c.id, c.tone]));
   for (const c of cards(now)) {
     const t = prevCards.get(c.id);
