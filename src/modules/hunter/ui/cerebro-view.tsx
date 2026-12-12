@@ -43,7 +43,7 @@ export function CerebroView({ r }: { r: Reading }) {
         <div className="h-panel"><span className="eyebrow">Nuestra tesis</span>{r.sentences.map((s, i) => <p key={i}>{s}</p>)}</div>
         <div className="h-panel"><span className="eyebrow">Régimen · últimos 12 meses</span><Quadrant regime={r.regime} compact /></div>
         <div className="h-panel"><span className="eyebrow">Qué cambiaría la tesis</span>
-          <p><span className="h-pill bear">Confirmaría</span> CLI G7 girando a la baja · XLF/XLP en −10 · curva 10Y−2Y en 0 · subsidios subiendo 3 semanas.</p>
+          <p><span className="h-pill bear">Confirmaría</span> CLI G7 dos meses sin crecer y cayendo (M03) · XLF/XLP en −10 · curva 10Y−2Y en 0 · subsidios subiendo 3 semanas.</p>
           <p><span className="h-pill bull">Anularía</span> PCE bajo su media · 2 años girando a la baja · impulso de amplitud 20→90 · XLY/XLP sobre sus dos EMA.</p>
         </div>
       </div>

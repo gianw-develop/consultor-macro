@@ -124,7 +124,7 @@ function ChangeList({ list, empty }: { list: Change[]; empty: string }) {
 function Evolution({ r }: { r: Reading }) {
   const e = r.evolution;
   if (!e) return null;
-  const fam = (c: Change) => c.kind !== "card";
+  const fam = (c: Change) => c.kind === "verdict" || c.kind === "signal";
   const bull = e.changes.filter(c => c.effect === "bull"), bear = e.changes.filter(c => c.effect === "bear");
   const d = e.daily;
   return <section id="cambios" aria-labelledby="cambios-t">
@@ -133,14 +133,14 @@ function Evolution({ r }: { r: Reading }) {
     <div className="h-answer"><span className="lbl">Desde la sesión anterior ({shortDate(d.since)})</span>
       <p className="big"><span className={`h-pill ${d.sameVerdict && d.sameRegime ? "flat" : "warn"}`}>{d.sameVerdict && d.sameRegime ? "Mismo resumen, misma dirección" : "La lectura cambia"}</span></p>
       <p>{d.sameVerdict ? `Veredicto: ${r.verdict.label.toLowerCase()}, igual que ayer.` : `Veredicto: de «${d.verdictBefore}» a «${r.verdict.label}».`} {d.sameRegime ? `Régimen: ${r.regime.name}, sin cambios.` : `Régimen: de ${d.regimeBefore} a ${r.regime.name}.`}</p>
-      {d.changes.length ? <ChangeList list={d.changes} empty="" /> : <p className="muted" style={{ fontSize: 14 }}>Ninguna señal ha cambiado de estado desde ayer.</p>}
+      {d.changes.length ? <ChangeList list={d.changes} empty="" /> : <p className="muted" style={{ fontSize: 14 }}>Nada ha cambiado desde la sesión anterior: ni el veredicto, ni las 9 señales, ni los termómetros.</p>}
     </div>
     <h3 style={{ fontSize: 16 }}>En la última semana (desde el {shortDate(e.since)})</h3>
     <div className="h-row" data-balance="260">
       <div className="h-panel"><h3 style={{ fontSize: 15, color: "var(--bull)" }}>Da fuerza a la tesis alcista</h3><ChangeList list={[...bull.filter(fam), ...bull.filter(c => !fam(c))]} empty="Nada nuevo a favor." /></div>
       <div className="h-panel"><h3 style={{ fontSize: 15, color: "var(--bear)" }}>Da fuerza a la tesis bajista</h3><ChangeList list={[...bear.filter(fam), ...bear.filter(c => !fam(c))]} empty="Nada nuevo en contra." /></div>
     </div>
-    <p className="muted" style={{ fontSize: 14 }}><b>Sin cambios:</b> {e.steady.length ? e.steady.join(", ") : "ninguna familia"}{e.steady.length === 7 ? ". La lectura se mantiene." : "."}</p>
+    <p className="muted" style={{ fontSize: 14 }}><b>Señales sin cambios ({e.steady.length} de {Object.keys(r.lead.sides).length}):</b> {e.steady.length ? e.steady.join(", ") : "ninguna"}.</p>
     {e.timeline.length > 0 && <details className="h-panel h-timeline"><summary>Línea de evidencia: cambios semana a semana</summary>
       {e.timeline.map(t => <div key={t.date}><span className="when">{shortDate(t.date)}</span><ChangeList list={t.changes} empty="" /></div>)}
       <p className="muted" style={{ fontSize: 12 }}>Cada semana se reconstruye con los datos que ya se conocían ese día (con su retraso de publicación). La amplitud por empresa (Magníficas 7, Dow) solo existe para hoy.</p>
@@ -371,12 +371,13 @@ export function RadarView({ r }: { r: Reading }) {
           <ul className="h-plain">
             <li><b>Regla del −10 (M17):</b> los dos ratios cíclicos pierden a la vez un 10 % frente a consumo básico en 5 semanas: financiero (XLF/XLP) y lujo (XLY/XLP). Hoy: {r.cards.p4.find(c => c.id === "roc5")?.now} · {r.cards.p4.find(c => c.id === "roc5")?.prev.split(" · ")[0]}.</li>
             <li><b>Curva de bonos:</b> el 10 años menos el 2 años llega a 0 (alerta estructural, M07).</li>
-            <li><b>CLI del G7</b> empieza a caer (la señal de más peso).</li>
+            <li><b>CLI del G7:</b> un segundo mes sin crecer y cayendo (vota en contra, M03).</li>
             <li><b>Subsidios por desempleo:</b> la media de 4 semanas sube 3 semanas seguidas.</li>
             <li><b>La cuerda se rompe:</b> más de 100 empresas del S&amp;P marcan mínimo de 1 año en una semana.</li>
           </ul>
           <p><span className="h-pill bull">Hacia alcista</span></p>
           <ul className="h-plain">
+            <li><b>CLI del G7</b> vuelve a subir (vota a favor).</li>
             <li><b>Inflación:</b> el IPC cruza por debajo de su media de 10 meses.</li>
             <li><b>Bono a 2 años</b> gira a la baja (el mercado deja de esperar subidas de tipos).</li>
             <li><b>Impulso de amplitud:</b> el % de acciones sobre su media de 50 pasa de cerca de 20 a 90.</li>

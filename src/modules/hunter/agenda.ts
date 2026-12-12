@@ -99,7 +99,7 @@ export function buildAgenda(releases: Releases | undefined, c: AgendaCtx, today:
   };
 
   add("claims", () => "Subsidios por desempleo", [
-    `Si la media de 4 semanas (hoy ${fmt(c.clNow, 0)}) sube 3 semanas seguidas → primer aviso de daño en el empleo; crecimiento pasa a rojo.${c.clUp > 0 ? ` Lleva ${c.clUp} ${c.clUp === 1 ? "semana" : "semanas"} subiendo.` : ""}`,
+    `Si la media de 4 semanas (hoy ${fmt(c.clNow, 0)}) sube 3 semanas seguidas → primer aviso de daño en el empleo: la señal de subsidios pasa a votar en contra.${c.clUp > 0 ? ` Lleva ${c.clUp} ${c.clUp === 1 ? "semana" : "semanas"} subiendo.` : ""}`,
     "Si sigue cerca de su mínimo del año → el empleo aguanta; sin cambios.",
   ], " · y cada jueves");
   add("nfp", d => `Empleo de ${monthName(d)} (BLS)`, [

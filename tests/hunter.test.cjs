@@ -159,7 +159,9 @@ test('the method formulas (M20) and the weekly evolution come out of the data', 
   assert.ok(k.fred.CPIAUCNS.every(p => p.period <= '2026-09-19'));
   assert.deepEqual(fridaysBefore('2026-12-01', 2), ['2026-11-27', '2026-11-20']);
   const e = evolution(baseline, breadth, r, 4);
-  assert.equal(e.steady.length + new Set(e.changes.filter(c => c.kind === 'family').map(c => c.label)).size, 7);
+  // las 9 señales que votan: o siguen igual o aparecen como cambio
+  assert.equal(e.steady.length + e.changes.filter(c => c.kind === 'signal').length, 9);
+  assert.ok(e.changes.every(c => ['signal', 'verdict', 'step', 'event'].includes(c.kind)));
   assert.ok(e.timeline.every(t => t.changes.length > 0));
 });
 

@@ -3,7 +3,7 @@
  * Reconstruye la lectura de días pasados con los datos que ya se conocían ese día
  * (cada serie con su retraso de publicación) y compara estados. Puro: sin red ni almacenamiento.
  */
-import { computeReading, type Breadth, type CardTone, type FamilyTone, type Raw, type Reading } from "./compute";
+import { computeReading, type Breadth, type Raw, type Reading } from "./compute";
 import { at, type Point } from "./math";
 
 /** Días desde la fecha de la observación hasta que se publica (aprox.). */
@@ -57,7 +57,7 @@ export function breadthOn(b: Breadth, date: string): Breadth {
   return out;
 }
 
-export type Change = { kind: "family" | "step" | "card" | "event"; label: string; from: string; to: string; effect: "bull" | "bear" };
+export type Change = { kind: "signal" | "verdict" | "step" | "event"; label: string; from: string; to: string; effect: "bull" | "bear" };
 export type Evolution = {
   since: string; changes: Change[]; steady: string[]; timeline: { date: string; changes: Change[] }[];
   /** Frente a la sesión anterior: qué ha cambiado desde ayer y si el resumen se mantiene. */
@@ -65,41 +65,49 @@ export type Evolution = {
 };
 
 const pct = (v: number) => (Math.round(v * 100) / 100).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const FAM: Record<FamilyTone, [number, string]> = { red: [0, "en contra"], mixed: [1, "en alerta"], neutral: [2, "neutral"], green: [3, "a favor"] };
-const CARD: Record<CardTone, [number, string]> = { bear: [0, "en contra"], warn: [1, "en alerta"], flat: [2, "neutral"], bull: [3, "a favor"] };
 
-/** Diferencias entre dos lecturas. `effect`: a qué tesis da fuerza el cambio. */
+/** Diferencias entre dos lecturas: lo que decide (veredicto y las 9 señales) y lo que lo rodea. `effect`: a qué tesis da fuerza. */
 export function diffReadings(before: Reading, now: Reading): Change[] {
   const out: Change[] = [];
-  for (const f of now.families) {
-    const b = before.families.find(x => x.id === f.id);
-    if (b && b.tone !== f.tone) out.push({ kind: "family", label: f.name, from: FAM[b.tone][1], to: FAM[f.tone][1], effect: FAM[f.tone][0] > FAM[b.tone][0] ? "bull" : "bear" });
+  const rank = (t: string) => ({ bear: 0, warn: 1, flat: 2, bull: 3 } as Record<string, number>)[t] ?? 2;
+  // 1. Veredicto.
+  const vb = `${before.verdict.label}${before.verdict.sub ? ` · ${before.verdict.sub}` : ""}`, vn = `${now.verdict.label}${now.verdict.sub ? ` · ${now.verdict.sub}` : ""}`;
+  if (before.verdict.label !== now.verdict.label) out.push({ kind: "verdict", label: "Veredicto", from: vb, to: vn, effect: rank(now.verdict.tone) >= rank(before.verdict.tone) ? "bull" : "bear" });
+  // 2. Las señales que votan.
+  const S = (r: Reading) => r.lead?.sides ?? {};
+  const word = (x: "bear" | "bull" | null | undefined) => x === "bull" ? "a favor" : x === "bear" ? "en contra" : "sin voto";
+  const val = (x: "bear" | "bull" | null | undefined) => x === "bull" ? 1 : x === "bear" ? -1 : 0;
+  for (const [id, n] of Object.entries(S(now))) {
+    const b = S(before)[id];
+    if (!b || b.side === n.side) continue;
+    out.push({ kind: "signal", label: `Señal · ${n.label}`, from: word(b.side), to: word(n.side), effect: val(n.side) > val(b.side) ? "bull" : "bear" });
   }
-  // Decisión de la Fed: se cuenta como suceso aunque no cambie el tono de ninguna familia.
+  // 3. Filtro de inflación (M20).
+  if (before.lead && now.lead && before.lead.filter.on !== now.lead.filter.on) out.push({ kind: "event", label: "Filtro de inflación (M20)", from: before.lead.filter.on ? "activo" : "inactivo", to: now.lead.filter.on ? "activo: las señales a favor no cuentan" : "inactivo: cuentan las dos direcciones", effect: now.lead.filter.on ? "bear" : "bull" });
+  // 4. Precio frente a sus medias.
+  if (before.lead && now.lead && before.lead.price !== now.lead.price) { const w = (p: string) => p === "bear" ? "bajo sus medias" : p === "bull" ? "sobre sus medias" : "entre medias"; out.push({ kind: "event", label: "Precio (Nasdaq y S&P)", from: w(before.lead.price), to: w(now.lead.price), effect: rank(now.lead.price) > rank(before.lead.price) ? "bull" : "bear" }); }
+  // 5. Fase del ciclo (M03).
+  if (before.phase && now.phase && (before.phase.n !== now.phase.n || before.phase.state !== now.phase.state)) out.push({ kind: "event", label: "Fase del ciclo (M03)", from: `${before.phase.n} · ${before.phase.state}`, to: `${now.phase.n} · ${now.phase.state}`, effect: now.phase.n === 1 || now.phase.n === 2 && before.phase.n > 2 ? "bull" : "bear" });
+  // 6. Decisión de la Fed.
   if (Number.isFinite(before.fedRate) && Number.isFinite(now.fedRate) && before.fedRate !== now.fedRate) {
     const up = now.fedRate > before.fedRate, range = (u: number) => `${pct(u - 0.25)}–${pct(u)} %`;
     out.push({ kind: "event", label: up ? "La Fed sube los tipos" : "La Fed baja los tipos", from: range(before.fedRate), to: range(now.fedRate), effect: up ? "bear" : "bull" });
   }
-  // Pasos de las fórmulas (M20), con el grupo al que pertenecen para que la frase se entienda sola.
+  // 7. Termómetros: rotación, SOX y petróleo.
+  for (const g of now.lead?.gauges ?? []) {
+    const b = before.lead?.gauges?.find(x => x.id === g.id);
+    if (b && b.state !== g.state) out.push({ kind: "event", label: `Termómetro · ${g.title}`, from: b.state, to: g.state, effect: rank(g.tone) >= rank(b.tone) ? "bull" : "bear" });
+  }
+  // 8. Pasos de las fórmulas del M20 (el filtro ya va en el punto 3).
   const steps = (r: Reading) => [
     ...r.formulas.buy.map(s => ({ ...s, side: "bull" as const, group: "Paso de compra" })), ...r.formulas.buyBoost.map(s => ({ ...s, side: "bull" as const, group: "Refuerzo de compra" })),
-    { ...r.formulas.buyFilter, side: "bear" as const, group: "Filtro de compra" }, ...r.formulas.sell.map(s => ({ ...s, side: "bear" as const, group: "Señal bajista" })), { ...r.formulas.confirm, side: "bear" as const, group: "Confirmación bajista" },
+    ...r.formulas.sell.map(s => ({ ...s, side: "bear" as const, group: "Señal bajista" })), { ...r.formulas.confirm, side: "bear" as const, group: "Confirmación bajista" },
   ];
   const prev = new Map(steps(before).map(s => [s.id, s.ok]));
   for (const s of steps(now)) {
     const was = prev.get(s.id);
     if (was === undefined || was === s.ok) continue;
-    out.push({ kind: "step", label: `${s.group} · ${s.label.replace(/^Filtro:\s*/i, "")}`, from: "", to: s.ok ? "ahora se cumple" : "ya no se cumple", effect: s.ok === (s.side === "bull") ? "bull" : "bear" });
-  }
-  // Rotación diaria: el cambio de alerta cuenta como suceso.
-  if (before.rotation && now.rotation && before.rotation.alert.title !== now.rotation.alert.title) out.push({ kind: "event", label: `Rotación XLY/XLP (5 sesiones)`, from: before.rotation.alert.title.replace(/^Alerta: /, ""), to: now.rotation.alert.title.replace(/^Alerta: /, ""), effect: now.rotation.alert.tone === "bull" || (before.rotation.alert.tone === "bear" && now.rotation.alert.tone !== "bear") ? "bull" : "bear" });
-  // Las tarjetas ocultas (lentas) y las diarias de precio no se cuentan: las primeras viven en las fórmulas y las segundas en la alerta de rotación.
-  const DAILY = new Set(["xly", "xlp", "xlfxlp"]);
-  const cards = (r: Reading) => Object.values(r.cards).flat().filter(c => !c.hidden && !DAILY.has(c.id));
-  const prevCards = new Map(cards(before).map(c => [c.id, c.tone]));
-  for (const c of cards(now)) {
-    const t = prevCards.get(c.id);
-    if (t && t !== c.tone) out.push({ kind: "card", label: c.title, from: CARD[t][1], to: CARD[c.tone][1], effect: CARD[c.tone][0] > CARD[t][0] ? "bull" : "bear" });
+    out.push({ kind: "step", label: `${s.group} (M20) · ${s.label}`, from: "", to: s.ok ? "ahora se cumple" : "ya no se cumple", effect: s.ok === (s.side === "bull") ? "bull" : "bear" });
   }
   return out;
 }
@@ -118,7 +126,7 @@ export function evolution(raw: Raw, breadth: Breadth, now: Reading, weeks = 8): 
   const at = (date: string) => computeReading(knownOn(raw, date), breadthOn(breadth, date), true);
   const before = at(weekAgo);
   const changes = diffReadings(before, now);
-  const steady = now.families.filter(f => before.families.find(x => x.id === f.id)?.tone === f.tone).map(f => f.name);
+  const steady = Object.entries(now.lead?.sides ?? {}).filter(([id, v]) => before.lead?.sides?.[id]?.side === v.side).map(([, v]) => v.label);
   const fridays = fridaysBefore(today, weeks);
   const snaps = fridays.map(d => ({ date: d, r: at(d) }));
   const timeline = [{ date: today, changes: diffReadings(snaps[0].r, now) }, ...snaps.slice(0, -1).map((s, i) => ({ date: s.date, changes: diffReadings(snaps[i + 1].r, s.r) }))]
