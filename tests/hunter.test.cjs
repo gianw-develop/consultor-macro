@@ -236,7 +236,8 @@ test('M04: on 3 Dec 2026 (Gregory sold US100/US500/US30) the radar must not say 
   const { knownOn, breadthOn } = require('../.foundation-test-build/modules/hunter/evolution.js');
   const r = computeReading(knownOn(baseline, '2026-12-03'), breadthOn(breadth, '2026-12-03'), true);
   assert.equal(r.lead.side, 'bear');
-  assert.ok(r.lead.bear.length >= 3 && r.lead.bear.length > r.lead.bull.length);
+  assert.ok(r.lead.bear.length >= 3 && (r.lead.filter.on || r.lead.bear.length > r.lead.bull.length));
+  assert.ok(r.lead.filter.on); // inflación subiendo con la Fed restrictiva: las señales a favor no cuentan (M20)
   assert.ok(!r.lead.bear.concat(r.lead.bull).some(v => v.id === 'mich' || v.id === 'sox')); // no son adelantados del método
   assert.equal(r.lead.price, 'bear');
   assert.equal(r.verdict.label, 'Sesgo bajista');
@@ -259,7 +260,8 @@ test('SOX and oil are gauges next to the verdict: shown, but they never vote', (
   assert.deepEqual(r.lead.gauges.map(g => g.id), ['rot', 'sox', 'oil']);
   const voters = [...r.lead.bear, ...r.lead.bull, ...r.lead.neutral].map(v => v.id);
   assert.ok(!voters.includes('sox') && !voters.includes('oil'));
-  assert.equal(voters.length, 8);
+  assert.equal(voters.length, 9);
+  assert.ok(!voters.includes('cpi') && voters.includes('retail') && voters.includes('capgoods'));
 });
 
 test('step 4 is daily: XLY, XLP and XLF/XLP cards, a 5-session rotation alert, and the slow cards are hidden but still vote', () => {

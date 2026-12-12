@@ -61,6 +61,8 @@ export type Lead = {
   /** Adelantados sin voto hoy (ni a favor ni en contra). */
   neutral: LeadVote[];
   price: "bear" | "bull" | "flat"; priceNote: string; side: "bear" | "bull" | null;
+  /** Filtro del M20 (agosto de 2022): con la inflación subiendo y la Fed restrictiva, las señales alcistas no cuentan. */
+  filter: { on: boolean; text: string };
   /** Rebote (o caída) del precio que los adelantados no acompañan: la zona para entrar a favor de la tesis (M04). */
   against: string | null;
   /** Próxima reunión de la Fed y lo que descuenta el bono a 2 años (M07 · M13). */
@@ -104,6 +106,8 @@ export type Reading = {
   /** Qué ha cambiado en la última semana y línea de evidencia (se añade en sources.ts). */
   evolution?: Evolution;
   coincident: { label: string; value: string; note: string }[];
+  /** Atrasados (M01): confirman después del giro. */
+  lagging: { label: string; value: string; note: string }[];
   sectors: { sym: string; name: string; d1: number; w1: number; m1: number; m3: number; peak: number; kind: "cyclical" | "defensive" | null;
     /** Cierre de hoy, de la semana pasada (viernes) y del mes pasado (último día). */ price: number; fri: { d: string; v: number } | null; mon: { d: string; v: number } | null;
     /** Rastro de las últimas 5 semanas: cambio de cada semana (cierre a cierre del viernes). */ weeks: { d: string; ch: number }[] }[];
@@ -171,6 +175,9 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const permit = toMonthly(F("PERMIT")), permitYoY = last(yoyMonthly(permit))?.value ?? NaN, permitM = change(permit, 1);
   const mich = toMonthly(F("UMCSENT")), michNow = last(mich)?.value ?? NaN;
   const capY = yoyMonthly(F("NEWORDER")), capNow = last(capY)?.value ?? NaN;
+  // M02 · M04: ventas minoristas reales (deflactadas con el IPC), pilar adelantado de Gregory.
+  const retailR = ratio(toMonthly(F("RSAFS")), toMonthly(F("CPIAUCSL"))), retailY = change(retailR, 12) ?? NaN, retail3 = change(retailR, 3) ?? NaN;
+  const retailTone: CardTone = retailY < 0 ? "bear" : retailY > 0 && retail3 > 0 ? "bull" : "warn";
   // M04: el NFP es coincidente; se lee la forma de la serie (media de 3 meses) durante meses, junto al CLI.
   const nfpM = toMonthly(F("PAYEMS"));
   const nextMonth = (a: string, b: string) => { const [y, m] = a.split("-").map(Number); return b === `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`; };
@@ -319,6 +326,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       { id: "clig20", title: "CLI del G20", now: fmt(last(g20)?.value, 2), prev: `antes ${fmt(last(g20, 2)?.value, 2)}`, tone: g20d < 0 ? "warn" : "bull", act: "Mensual", today: g20d < 0 ? `${g20down >= 2 ? `${g20down} meses cayendo` : "Cae"}${(last(g20)?.value ?? 100) < 100 ? " y ya está bajo 100" : ""}. Incluye a China y a los emergentes.` : "Sube: el ciclo global acompaña.", info: INFO.clig20, spark: [sp(tail(g20, 13), g20d < 0 ? "--warn" : "--bull")], ref: 100 },
       { id: "uscli", title: "CLI de EE. UU. (USCLI)", now: fmt(last(us)?.value, 2), prev: `antes ${fmt(last(us, 2)?.value, 2)}`, tone: uss > 0 ? "bull" : uss === 0 ? "warn" : "bear", act: "Mensual · OCDE, el mismo día que el G7", today: uss > 0 ? "Sube: la economía de EE. UU. todavía acelera frente a su tendencia." : uss === 0 ? "Plano: primer mes sin crecer, alerta." : "Gira a la baja: en la M20 fue la primera señal de la tesis bajista de 2021.", info: INFO.uscli, spark: [sp(tail(us, 13), usd >= 0 ? "--bull" : "--bear")], ref: 100 },
       { id: "claims", title: "Subsidios por desempleo (media 4 semanas)", now: fmt(clNow, 0), prev: `antes ${fmt(last(claims, 2)?.value, 0)}`, tone: clUp >= 3 ? "bear" : clNow <= clMin * 1.05 ? "bull" : "flat", act: "Semanal, cada jueves", today: clUp >= 3 ? `Suben ${clUp} semanas seguidas: primer aviso de daño en el empleo.` : clNow <= clMin * 1.05 ? "Cerca del mínimo del año: las empresas casi no despiden." : "Estables.", info: INFO.claims, spark: [sp(tail(claims, 26), "--bull")] },
+      { id: "retail", title: "Ventas minoristas reales · pilar (M02)", now: fmt(retailY, 1, { sign: true, unit: " %" }), prev: `3 meses ${fmt(retail3, 1, { sign: true, unit: " %" })} · ${month(last(retailR)?.period)}`, tone: retailTone, act: "Mensual", today: retailY < 0 ? "El consumo real cae frente a hace un año: el pilar del consumo se rompe." : retail3 > 0 ? "El consumo real crece en el año y en los últimos 3 meses: sostiene la expansión." : "Crece en el año pero se frena en los últimos 3 meses: vigilar.", info: INFO.retail, spark: [sp(tail(retailR, 24), TONE_COLOR[retailTone])] },
       { id: "permit", title: "Permisos de construcción", now: `${fmt((last(permit)?.value ?? NaN) / 1000, 3)} M`, prev: `antes ${fmt((last(permit, 2)?.value ?? NaN) / 1000, 3)} M`, tone: permitYoY < -5 ? "bear" : permitYoY > 5 ? "bull" : "flat", act: "Mensual", today: `${fmt(permitM, 1, { sign: true, unit: " %" })} en el mes y ${fmt(permitYoY, 1, { sign: true, unit: " %" })} en el año.${permitYoY < -5 ? " Los tipos altos frenan la vivienda." : ""}`, info: INFO.permit, spark: [sp(tail(permit, 13).map(p => ({ ...p, value: p.value / 1000 })), permitYoY < -5 ? "--bear" : "--bull")] },
       { id: "mich", title: "Confianza del consumidor (Michigan)", now: fmt(michNow, 1), prev: `antes ${fmt(last(mich, 2)?.value, 1)}`, tone: michNow < 55 ? "bear" : michNow > 70 ? "bull" : "flat", act: "Mensual", today: michNow < 55 ? "Muy baja: el consumidor está pesimista por los precios." : "Confianza en niveles normales.", info: INFO.mich, spark: [sp(tail(mich, 13), "--bear")] },
       { id: "capgoods", title: "Pedidos de bienes de capital", now: fmt(capNow, 1, { sign: true, unit: " %" }), prev: `antes ${fmt(last(capY, 2)?.value, 1, { sign: true, unit: " %" })}`, tone: capNow > 0 ? "bull" : "bear", act: "Mensual", today: capNow > 0 ? "Las empresas siguen invirtiendo, sobre todo en IA." : "La inversión empresarial cae.", info: INFO.capgoods, spark: [sp(tail(capY, 13), "--bull")] },
@@ -346,11 +354,13 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   };
 
   const gdp = F("A191RL1Q225SBEA"), unrate = toMonthly(F("UNRATE"));
-  const retail = ratio(toMonthly(F("RSAFS")), toMonthly(F("CPIAUCSL")));
   const coincident = [
     { label: `PIB ${(() => { const p = last(gdp)?.period ?? ""; const q = Math.floor(Number(p.slice(5, 7)) / 3) + 1; return `${q}.º trim.`; })()}`, value: fmt(last(gdp)?.value, 1, { sign: true, unit: " %" }), note: `antes ${fmt(last(gdp, 2)?.value, 1, { sign: true, unit: " %" })}` },
+  ];
+  const lagging = [
     { label: "Tasa de paro", value: fmt(last(unrate)?.value, 1, { unit: " %" }), note: `antes ${fmt(last(unrate, 2)?.value, 1, { unit: " %" })}` },
-    { label: "Ventas reales", value: fmt(change(retail, 1), 1, { sign: true, unit: " %" }), note: `${month(last(retail)?.period)}, en el mes` },
+    { label: "Inflación subyacente (PCE)", value: fmt(last(pceCY)?.value, 2, { unit: " %" }), note: `antes ${fmt(last(pceCY, 2)?.value, 2, { unit: " %" })}` },
+    { label: "Tipo de la Fed", value: `${fmt(fedNow - 0.25, 2)}–${fmt(fedNow, 2)} %`, note: "rango objetivo" },
   ];
 
   const peak = spxMaxDate ?? asOf;
@@ -451,12 +461,13 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const vote = (id: string, label: string, side: "bear" | "bull" | null, detail: string, source: string) => ({ id, label, side, detail, source });
   const byTone = (id: string, label: string, detail: string, source: string) => { const t = toneOf(id); return vote(id, label, t === "bear" ? "bear" : t === "bull" ? "bull" : null, detail, source); };
   const votes = [
-    vote("cpi", "Inflación", cpiAbove && cpiRising ? "bear" : !cpiAbove ? "bull" : null, `IPC ${fmt(cpiNow, 2, { unit: " %" })} ${cpiAbove ? "sobre" : "bajo"} su EMA 10${cpiAbove ? (cpiRising ? " y subiendo" : " pero frenando") : ""}`, "M20"),
     vote("y2", "Bono a 2 años frente a la Fed", gap > 0.25 ? "bear" : gap < -0.25 ? "bull" : null, gap > 0.25 ? `descuenta unas ${Math.max(1, Math.round(gap / 0.25))} subidas de la Fed` : gap < -0.25 ? `descuenta unas ${Math.max(1, Math.round(-gap / 0.25))} bajadas` : "sin cambios esperados", "M07 · M13"),
     vote("curve", "Curva 10 años − 2 años", curveNow <= 0.25 && curveNow < curve3 ? "bear" : null, `${fmt(curveNow, 2, { sign: true })}, hace 3 meses ${fmt(curve3, 2, { sign: true })}`, "M05"),
     vote("clig7", "CLI del G7", g7s > 0 ? "bull" : "bear", g7s > 0 ? "sube" : g7s === 0 ? "plano: deja de crecer" : "cae", "M03 · M20"),
-    byTone("permit", "Permisos de construcción", "vivienda, el primer sector que nota los tipos", "M03"),
-    byTone("claims", "Subsidios por desempleo", "media de 4 semanas", "M03 · M04"),
+    byTone("permit", "Permisos de construcción", "vivienda, el primer sector que nota los tipos", "M01 · M02"),
+    byTone("claims", "Subsidios por desempleo", "media de 4 semanas", "M01 · M02 · M04"),
+    byTone("retail", "Ventas minoristas reales", "pilar del M02: consumo real en el año", "M02 · M04"),
+    byTone("capgoods", "Nuevos pedidos manufactureros", "bienes de capital, interanual", "M01 · M02"),
     byTone("m1", "M1 real", "liquidez real en 6 meses", "M02"),
     byTone("roc12", "XLY/XLP a 12 meses", "consumo de lujo frente a básico", "M16 · M20"),
   ];
@@ -466,7 +477,11 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const price: Lead["price"] = ndxT === "bear" || spxT === "bear" ? "bear" : ndxT === "bull" && spxT === "bull" ? "bull" : "flat";
   const priceNote = price === "bear" ? `${ndxT === "bear" ? "el Nasdaq" : "el S&P"} está bajo sus medias` : price === "bull" ? "los índices están sobre sus medias" : "precio entre medias";
   // M04: al menos 3 alineados hacia un lado y más que hacia el otro (validado mar–dic 2026 frente a márgenes de 2 y 3).
-  const side: Lead["side"] = bearV.length >= 3 && bearV.length > bullV.length ? "bear" : bullV.length >= 3 && bullV.length > bearV.length ? "bull" : null;
+  const filterOn = formulas.buyFilter.ok;
+  // Con el filtro del M20 activo (inflación subiendo y Fed restrictiva) las señales alcistas no cuentan: basta con 3 en contra.
+  const side: Lead["side"] = filterOn ? (bearV.length >= 3 ? "bear" : null)
+    : bearV.length >= 3 && bearV.length > bullV.length ? "bear" : bullV.length >= 3 && bullV.length > bearV.length ? "bull" : null;
+  const filter = { on: filterOn, text: filterOn ? `Filtro de inflación activo (M20): IPC ${fmt(cpiNow, 2, { unit: " %" })} sobre su EMA 10 y subiendo, con la Fed restrictiva. Las señales a favor no cuentan.` : `Filtro de inflación inactivo: IPC ${fmt(cpiNow, 2, { unit: " %" })}${cpiAbove ? (cpiRising ? " sube" : " sobre su EMA 10 pero frenando") : " bajo su EMA 10"}. Cuentan las dos direcciones.` };
   // Divergencia macro-precio (M04): el precio rebota y los adelantados siguen en contra (o al revés).
   // La zona de venta es el rebote que llega a la resistencia (EMA 50) sin que la macro acompañe, como el 3-dic;
   // cerca del mínimo y lejos de la media no se vende (se espera el rebote).
@@ -495,7 +510,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     : oilNow > oilE50 && oil1m > 0
     ? { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Sube: presión", tone: "bear", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes y sobre su media de 50 (${fmt(oilE50, 1)} $): aviva la inflación y las subidas de la Fed.` }
     : { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Sin dirección", tone: "flat", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes; media de 50 en ${fmt(oilE50, 1)} $.` };
-  const lead: Lead = { bear: bearV, bull: bullV, neutral: neutralV, price, priceNote, side, against, fedNext, gauges: [
+  const lead: Lead = { bear: bearV, bull: bullV, neutral: neutralV, price, priceNote, side, filter, against, fedNext, gauges: [
     { id: "rot", title: "Rotación XLY/XLP", now: fmt(rotation.ratio5, 1, { sign: true, unit: " %" }), state: rotation.alert.title.replace(/^Alerta: /, ""), tone: rotation.alert.tone, text: rotation.alert.text, pos: clamp01((rotation.ratio5 + 5) / 10), ends: ["refugio", "riesgo"] },
     { ...soxGauge, pos: clamp01(((soxNow / soxE50 - 1) * 100 + 20) / 40), ends: ["débil", "fuerte"] },
     { ...oilGauge, pos: clamp01((15 - oil1m) / 30), ends: ["presión", "alivio"] },
@@ -533,7 +548,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     asOf, fetchedAt: raw.fetchedAt, live, fedRate: fedNow, ticker,
     regime: { name, toward, body, x: cur.x, y: cur.y, trail, next: { name: nextName, condition: NEXT[name][0], now: NEXT[name][1] }, shifts, pending, events },
     families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, sentences: [s1, s2, s3],
-    fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, sectors, rotation, breadth,
+    fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, lagging, sectors, rotation, breadth,
     agenda, answers, takes,
   };
 }

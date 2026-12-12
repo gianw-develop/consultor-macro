@@ -17,9 +17,9 @@ const FAM_LABEL = { red: "En contra", mixed: "Alerta", green: "A favor", neutral
 const madrid = (iso: string) => new Date(iso).toLocaleString("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const longDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
-function InfoCard({ c }: { c: Card }) {
+function InfoCard({ c, votes = false }: { c: Card; votes?: boolean }) {
   return <article className={`h-card ${c.tone}`}>
-    <h3>{c.title}</h3>
+    <h3>{votes && <span className="h-votes" title="Vota en el veredicto">● </span>}{c.title}</h3>
     <details className="h-info"><summary aria-label={`Qué es ${c.title}`}>i</summary>
       <dl className="x">{c.info.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>
     </details>
@@ -41,7 +41,7 @@ function LeadPanel({ r }: { r: Reading }) {
   </div>;
   return <div style={{ display: "grid", gap: 10 }}>
     <div className="h-row" data-balance="300">{col(L.bear, "bear", "Adelantados en contra")}{col(L.bull, "bull", "Adelantados a favor")}</div>
-    <p className="muted" style={{ fontSize: 13 }}>Regla del M04: Gregory exige al menos 3 indicadores alineados. Con 3 o más hacia un lado, y más que hacia el otro, hay sesgo; el precio decide cuándo actuar: {L.priceNote}. Validado de marzo a diciembre de 2026: de las 8 compras con adelantados y precio de acuerdo, 7 subían a 20 días; las 2 ventas de noviembre llegaron a −10,4 % y −7,7 %. Muestra pequeña.</p>
+    <p className="muted" style={{ fontSize: 13 }}>Regla del M04: Gregory exige al menos 3 indicadores alineados. Con 3 o más hacia un lado, y más que hacia el otro, hay sesgo (con el filtro de inflación activo, solo cuentan las señales en contra); el precio decide cuándo actuar: {L.priceNote}. Las 9 señales son las de las mentorías (M01 · M02 · M03 · M05 · M07 · M13 · M16 · M20); la inflación no vota: es el filtro del M20. Validado de marzo a diciembre de 2026: de las 7 compras con señales y precio de acuerdo, 6 subían a 20 días; las 2 ventas de noviembre (13 y 18) llegaron a −10,4 % y −7,7 %, y desde el 18-nov la lectura fue «vender rebotes» (incluido el 3-dic). Muestra pequeña.</p>
   </div>;
 }
 
@@ -178,6 +178,7 @@ function Stop({ id, n, eyebrow, title, answer, children, take, next }: { id: str
 }
 
 export function RadarView({ r }: { r: Reading }) {
+  const voters = new Set([...r.lead.bear, ...r.lead.bull, ...r.lead.neutral].map(v => v.id));
   const b = r.breadth;
   return <main id="main-content" className="main-content">
     <div className="hunter-sub">
@@ -252,11 +253,13 @@ export function RadarView({ r }: { r: Reading }) {
       </Stop>
 
       <Stop id="p3" n={3} eyebrow="Crecimiento" title="¿La economía aguanta?" answer={r.answers.p3} take={r.takes.p3} next={["p4", "¿hacia dónde va el dinero?"]}>
-        <h3 className="muted" style={{ fontSize: 15 }}>Adelantados: avisan con meses de antelación</h3>
-        <div className="h-row" data-balance="250">{r.cards.p3.map(c => <InfoCard key={c.id} c={c} />)}</div>
-        <h3 className="muted" style={{ fontSize: 15 }}>Coincidentes: confirman lo que ya está pasando</h3>
+        <h3 className="muted" style={{ fontSize: 15 }}>1 · Adelantados: avisan con meses de antelación <span style={{ fontSize: 13 }}>(● = vota en el veredicto)</span></h3>
+        <div className="h-row" data-balance="250">{r.cards.p3.map(c => <InfoCard key={c.id} c={c} votes={voters.has(c.id)} />)}</div>
+        <h3 className="muted" style={{ fontSize: 15 }}>2 · Coincidentes: el presente (M01)</h3>
         <div className="h-row" data-balance="250">{r.cards.p3c.map(c => <InfoCard key={c.id} c={c} />)}</div>
         <div className="h-row h-mini" data-balance="150">{r.coincident.map(m => <div key={m.label}>{m.label}<span className="mono">{m.value}</span><span className="muted">{m.note}</span></div>)}</div>
+        <h3 className="muted" style={{ fontSize: 15 }}>3 · Atrasados: confirman después del giro (M01)</h3>
+        <div className="h-row h-mini" data-balance="150">{r.lagging.map(m => <div key={m.label}>{m.label}<span className="mono">{m.value}</span><span className="muted">{m.note}</span></div>)}</div>
       </Stop>
 
       <Stop id="p4" n={4} eyebrow="Sectores" title="¿Hacia dónde va el dinero?" answer={r.answers.p4} take={r.takes.p4} next={["p5", "la cuerda"]}>
