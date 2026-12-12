@@ -167,6 +167,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   // M03: se cuenta el giro. Cambios de menos de 0,01 (invisibles con 2 decimales) son «plano»: primer mes sin crecer = alerta.
   const FLAT = 0.01, dir = (d: number) => d > FLAT ? 1 : d < -FLAT ? -1 : 0;
   const g7s = dir(g7d), uss = dir(usd);
+  const g7prev = dir((g7[g7.length - 2]?.value ?? NaN) - (g7[g7.length - 3]?.value ?? NaN));
   // M02: crecimiento semestral del M1 real; por debajo de 0 es alerta.
   const m1 = toMonthly(F("M1REAL")), m1s = change(m1, 6), m1sPrev = (() => { const a = m1[m1.length - 2], b = m1[m1.length - 8]; return a && b ? (a.value / b.value - 1) * 100 : null; })();
   let g20down = 0; for (let i = 1; i <= 12; i++) { const a = last(g20, i), b = last(g20, i + 1); if (a && b && a.value < b.value) g20down++; else break; }
@@ -463,7 +464,8 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const votes = [
     vote("y2", "Bono a 2 años frente a la Fed", gap > 0.25 ? "bear" : gap < -0.25 ? "bull" : null, gap > 0.25 ? `descuenta unas ${Math.max(1, Math.round(gap / 0.25))} subidas de la Fed` : gap < -0.25 ? `descuenta unas ${Math.max(1, Math.round(-gap / 0.25))} bajadas` : "sin cambios esperados", "M07 · M13"),
     vote("curve", "Curva 10 años − 2 años", curveNow <= 0.25 && curveNow < curve3 ? "bear" : null, `${fmt(curveNow, 2, { sign: true })}, hace 3 meses ${fmt(curve3, 2, { sign: true })}`, "M05"),
-    vote("clig7", "CLI del G7", g7s > 0 ? "bull" : "bear", g7s > 0 ? "sube" : g7s === 0 ? "plano: deja de crecer" : "cae", "M03 · M20"),
+    // M03: «primer mes sin crecimiento: primera alerta; si el mes siguiente cae, atento a cortos». Un solo mes plano no vota.
+    vote("clig7", "CLI del G7", g7s > 0 ? "bull" : g7s < 0 && g7prev <= 0 ? "bear" : null, g7s > 0 ? "sube" : g7s < 0 && g7prev <= 0 ? "segundo mes sin crecer y cayendo: confirma (M03)" : g7s === 0 ? "plano, primer mes sin crecer: alerta, aún no vota (M03)" : "primer mes cayendo: alerta, aún no vota (M03)", "M03 · M20"),
     byTone("permit", "Permisos de construcción", "vivienda, el primer sector que nota los tipos", "M01 · M02"),
     byTone("claims", "Subsidios por desempleo", "media de 4 semanas", "M01 · M02 · M04"),
     byTone("retail", "Ventas minoristas reales", "pilar del M02: consumo real en el año", "M02 · M04"),
@@ -537,6 +539,12 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     else if (side === "bull") verdict = { label: "Sesgo alcista", tone: "bull", sub: price === "bull" ? "Adelantados y precio: comprar retrocesos" : "Adelantados a favor; falta el precio" };
   }
   if (side === "bear" && (name === "Boom inflacionario" || name === "Boom desinflacionario")) takes.p1 = `El cuadrante todavía es ${name}, pero los adelantados ya están en contra (${bearV.length} de ${votes.length}) y el CLI del G7 ${phase.n === 3 ? "dejó de crecer (fase 3 del M03)" : "pierde fuerza"}: no es momento de seguir comprado. Vender rebotes y rotar a defensivos; si el punto cruza hacia Estanflación, la convicción es alta.`;
+  if (!side && !verdict.label.includes("confirmada")) {
+    verdict = { label: "Sin tendencia clara", tone: "flat", sub: `${bearV.length} en contra · ${bullV.length} a favor: falta mayoría` };
+    const cliWait = neutralV.some(v => v.id === "clig7");
+    if (phase.n === 3 && (name === "Boom inflacionario" || name === "Boom desinflacionario")) takes.p1 = `El cuadrante todavía es ${name}, pero el CLI del G7 dejó de crecer (fase 3: primera alerta del M03) y las señales están empatadas. No es momento de abrir compras nuevas: esperar al próximo dato del CLI. Si cae, el sesgo pasa a bajista y toca vender rebotes.`;
+    s3 = `Sin tendencia clara: ${bearV.length} señales en contra y ${bullV.length} a favor; hacen falta 3 o más hacia un lado y más que hacia el otro.${neutralV.length ? ` Sin voto: ${neutralV.map(v => `${v.label} (${v.detail})`).join("; ")}.` : ""}${cliWait ? " El próximo dato del CLI del G7 puede romper el empate." : ""} Mejor esperar.`;
+  }
   if (side) s3 = `${side === "bear" ? "Sesgo bajista" : "Sesgo alcista"} anticipado (M04): ${(side === "bear" ? bearV : bullV).length} de ${votes.length} adelantados ${side === "bear" ? "en contra" : "a favor"} frente a ${(side === "bear" ? bullV : bearV).length} ${side === "bear" ? "a favor" : "en contra"}, y ${priceNote}. Fase del ciclo (M03): ${phase.name.toLowerCase()}, ${phase.state}.${side === "bear" && phase.n === 3 ? (stag ? " Con la estanflación confirmada, la convicción es alta." : stagSoon ? " Si se confirma la estanflación, la convicción pasa a alta." : "") : ""}`;
 
   const tk = (label: string, sym: string, digits: number, unit = "") => { const s = close(sym); return { label, value: `${fmt(last(s)?.value, digits)}${unit}`, change: change(s, 1) }; };

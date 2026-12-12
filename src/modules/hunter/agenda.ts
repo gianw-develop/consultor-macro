@@ -123,7 +123,7 @@ export function buildAgenda(releases: Releases | undefined, c: AgendaCtx, today:
   add("mich", d => `Confianza del consumidor de ${monthName(d, 0)} (Michigan)`, [`Hoy ${fmt(c.michNow, 1)}. Por debajo de 55 → consumidor muy pesimista; con el empleo débil, el consumo se frenaría.`]);
 
   const a = approxDates(today, c.cliLast);
-  items.push({ date: a.cli, when: `Hacia el ${shortDay(a.cli)} · fecha aproximada`, title: "CLI de la OCDE (G7 y G20)", ifs: ["G7 girando a la baja → la señal de más peso; con el G20 cayendo, el crecimiento pasaría a rojo.", "G7 sigue subiendo → la economía todavía sostiene la tesis alcista de fondo."] });
+  items.push({ date: a.cli, when: `Hacia el ${shortDay(a.cli)} · fecha aproximada`, title: "CLI de la OCDE (G7 y G20)", ifs: ["G7 cae tras un mes plano → segundo mes sin crecer: el CLI vota en contra (M03) y vuelve el sesgo bajista si no cambia lo demás.", "G7 vuelve a subir → el CLI vota a favor: la economía todavía sostiene la expansión."] });
 
   return items.sort((x, y) => x.date.localeCompare(y.date)).slice(0, max);
 }

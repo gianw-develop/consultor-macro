@@ -16,6 +16,6 @@ export function LeadMeter({ r }: { r: Reading }) {
       </div>)}
     </div>
     <p className={`h-filter ${L.filter.on ? "on" : ""}`}>{L.filter.text}</p>
-    <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>{n} adelantados: <b style={{ color: "var(--bear)" }}>{L.bear.length} en contra</b> · <b style={{ color: "var(--bull)" }}>{L.bull.length} a favor</b>{L.neutral.length ? <> · {L.neutral.length} sin voto ({L.neutral.map(v => `${v.label.toLowerCase()}: ${v.detail}`).join("; ")})</> : null} · precio: {L.priceNote}</p>
+    <p className="mono" style={{ fontSize: 12, color: "var(--muted)" }}>{n} adelantados: <b style={{ color: "var(--bear)" }}>{L.bear.length} en contra</b> · <b style={{ color: "var(--bull)" }}>{L.bull.length} a favor</b>{L.neutral.length ? <> · {L.neutral.length} sin voto ({L.neutral.map(v => `${v.label}: ${v.detail}`).join("; ")})</> : null} · precio: {L.priceNote}</p>
   </>;
 }
