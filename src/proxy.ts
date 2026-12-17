@@ -17,7 +17,12 @@ export async function proxy(request: NextRequest) {
     return response;
   }
   const auth=requestAuth(request);
-  if (!auth) return new NextResponse("AWNexus: acceso pendiente de configuración.",{status:503,headers:{"Cache-Control":"no-store"}});
+  if (!auth) {
+    // Sin Supabase configurado (Cloudflare): se entra solo con el código por correo.
+    if (path.startsWith("/api/") || path.startsWith("/_next/") || /\.[a-z0-9]+$/i.test(path)) return NextResponse.json({error:"Se requiere una cuenta autorizada."},{status:401});
+    const accessUrl = new URL("/acceso", applicationOrigin(request)); accessUrl.searchParams.set("next", safePostLoginPath(path));
+    return NextResponse.redirect(accessUrl);
+  }
   try {
     const user=await authorizedSession(auth);
     if (!user) {

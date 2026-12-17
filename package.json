@@ -23,7 +23,7 @@
     "@neon/auth": "0.8.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.2",
-    "next": "16.3.7",
+    "next": "^16.5.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-markdown": "10.1.0",
@@ -31,15 +31,17 @@
     "three": "0.186.1"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "0.186.0",
     "eslint": "^9",
-    "eslint-config-next": "16.3.7",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
     "three-mesh-bvh": "0.9.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.175.0"
   }
 }

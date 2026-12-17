@@ -1,0 +1,27 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "awnexus",
+	"account_id": "c231eccc7003d4c58bf5ef0f502f32e7",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS",
+		"html_handling": "none",
+		"not_found_handling": "none",
+		// El modelo 3D e imágenes de /annienexus son privados: pasan antes por el control de acceso.
+		"run_worker_first": ["/annienexus/*"]
+	},
+	"services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "awnexus" }],
+	"kv_namespaces": [
+		{ "binding": "NEXT_INC_CACHE_KV", "id": "49e810715bdd423f92eb454281939bc1" },
+		// Material de formación privado (mentorías publicadas), fuera del código público.
+		{ "binding": "PRIVADO", "id": "eb536b5efa954435a59093d8336252b9" }
+	],
+	"vars": {
+		"NEON_AUTH_BASE_URL": "https://ep-super-unit-bhkg6ijm.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth",
+		"ANNIENEXUS_ALLOWED_EMAILS": "giancarlosweill@gmail.com"
+	},
+	"observability": { "enabled": true }
+}

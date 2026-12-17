@@ -48,3 +48,7 @@ dev.log
 dev_run.log
 # salida de compilación de las pruebas
 /.foundation-test-build/
+
+# Cloudflare (OpenNext / wrangler)
+/.open-next/
+/.wrangler/
