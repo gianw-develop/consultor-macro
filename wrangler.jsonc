@@ -3,6 +3,9 @@
 	"name": "awnexus",
 	"account_id": "c231eccc7003d4c58bf5ef0f502f32e7",
 	"main": ".open-next/worker.js",
+	// Solo se sirve en consultormacro.com (Custom Domains); sin dirección .workers.dev ni previews públicas.
+	"workers_dev": false,
+	"preview_urls": false,
 	"compatibility_date": "2026-12-01",
 	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
 	"assets": {
@@ -24,7 +27,7 @@
 		{ "binding": "DB", "database_name": "awnexus-db", "database_id": "c359f973-6d34-40b5-8b76-9b99381ad7cd", "migrations_dir": "migrations" }
 	],
 	"vars": {
-		"APP_ORIGIN": "https://consultormacro.com,https://awnexus.giancarlosweill.workers.dev",
+		"APP_ORIGIN": "https://consultormacro.com",
 		"ANNIENEXUS_ALLOWED_EMAILS": "giancarlosweill@gmail.com"
 	},
 	"observability": { "enabled": true }

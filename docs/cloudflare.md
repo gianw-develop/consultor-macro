@@ -1,18 +1,18 @@
 # consultormacro.com en Cloudflare
 
-Migración desde Vercel (en curso). La web de prueba vive en https://awnexus.giancarlosweill.workers.dev.
+Desde el 17-dic-2026 consultormacro.com y www se sirven desde el worker `awnexus` (Custom Domains). La dirección .workers.dev está desactivada.
 
 ## Publicación
 - Workers Builds: el worker `awnexus` está conectado a este repositorio.
-- Rama de producción: `cloudflare-migracion` (cada push compila y publica). Otras ramas generan previews `*-awnexus.giancarlosweill.workers.dev`.
+- Rama de producción: `main` (cada push compila y publica, incluidas las actualizaciones nocturnas de datos del radar).
 - Build: `npx opennextjs-cloudflare build` · Deploy: `npx opennextjs-cloudflare deploy` · `NODE_VERSION=22`.
 
 ## Recursos (wrangler.jsonc)
 - KV `NEXT_INC_CACHE_KV` (awnexus-cache): caché del radar (ISR / unstable_cache).
 - KV `PRIVADO` (awnexus-privado): mentorías publicadas, claves `learning/<archivo>`. No están en el repositorio.
-- Secreto `NEON_AUTH_COOKIE_SECRET` (puesto con la API, no en el código).
+- D1 `DB` (awnexus-db): login (Better Auth) y apuntes. Esquema en migrations/.
+- Secretos (no están en el código): `BETTER_AUTH_SECRET`, `RESEND_API_KEY` (solo envío, dominio mail.consultormacro.com), `FRED_API_KEY`.
 
 ## Pendiente
-- Paso 2: login propio en D1 (Better Auth, código por correo vía Resend y passkeys) y apuntes desde Supabase.
-- Paso 3: precios en vivo desde el conector del Weill Terminal (bajo demanda, caché 15 min, Yahoo de respaldo).
-- Paso 4: nameservers de consultormacro.com a Cloudflare, en fin de semana, fuera de 09:15–22:15 (España); `app` se queda apuntando a Vercel en «DNS only» hasta que se mueva el terminal.
+- Precios en vivo desde el conector del Weill Terminal (bajo demanda, caché 15 min, Yahoo de respaldo).
+- Copiar los apuntes antiguos de Supabase y después dar de baja Vercel, Supabase y Neon.
