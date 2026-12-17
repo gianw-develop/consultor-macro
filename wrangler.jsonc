@@ -28,7 +28,7 @@
 	],
 	"vars": {
 		"APP_ORIGIN": "https://consultormacro.com",
-		"ANNIENEXUS_ALLOWED_EMAILS": "giancarlosweill@gmail.com"
+		"ANNIENEXUS_ALLOWED_EMAILS": "giancarlosweill@gmail.com,giancarlosweill@icloud.com"
 	},
 	"observability": { "enabled": true }
 }
