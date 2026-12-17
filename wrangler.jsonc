@@ -16,7 +16,11 @@
 		// El modelo 3D e imágenes de /annienexus son privados: pasan antes por el control de acceso.
 		"run_worker_first": ["/annienexus/*"]
 	},
-	"services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "awnexus" }],
+	"services": [
+		{ "binding": "WORKER_SELF_REFERENCE", "service": "awnexus" },
+		// Precio del momento (ThetaData) desde el Weill Terminal, por RPC interno (sin URL pública).
+		{ "binding": "TERMINAL", "service": "weill-terminal", "entrypoint": "Precios" }
+	],
 	"kv_namespaces": [
 		{ "binding": "NEXT_INC_CACHE_KV", "id": "49e810715bdd423f92eb454281939bc1" },
 		// Material de formación privado (mentorías publicadas), fuera del código público.
