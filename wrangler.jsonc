@@ -19,8 +19,12 @@
 		// Material de formación privado (mentorías publicadas), fuera del código público.
 		{ "binding": "PRIVADO", "id": "eb536b5efa954435a59093d8336252b9" }
 	],
+	"d1_databases": [
+		// Login (Better Auth) y apuntes.
+		{ "binding": "DB", "database_name": "awnexus-db", "database_id": "c359f973-6d34-40b5-8b76-9b99381ad7cd", "migrations_dir": "migrations" }
+	],
 	"vars": {
-		"NEON_AUTH_BASE_URL": "https://ep-super-unit-bhkg6ijm.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth",
+		"APP_ORIGIN": "https://awnexus.giancarlosweill.workers.dev",
 		"ANNIENEXUS_ALLOWED_EMAILS": "giancarlosweill@gmail.com"
 	},
 	"observability": { "enabled": true }

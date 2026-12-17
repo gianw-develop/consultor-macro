@@ -8,16 +8,13 @@ export type SessionState =
 export interface SessionProvider {
   resolve(request: Request): Promise<SessionState>;
 }
-// Lectura: sesión firmada (ES256) verificada localmente y correo en la lista; sin llamada de red por petición.
+// Lectura: sesión del login propio (Better Auth en D1) con correo verificado y en la lista.
 export const sessionProvider: SessionProvider = { async resolve(request) {
-  const { requestAuth, authorizedSession } = await import("./supabase-request");
-  const auth = requestAuth(request);
-  if (!auth) return { state: "unconfigured" };
-  const session = await authorizedSession(auth);
-  if (!session) return { state: "anonymous" };
-  const {data,error} = await auth.client.auth.getClaims();
-  if(error || !data?.claims?.exp) return {state:"anonymous"};
-  return {state:"authenticated",userId:session.id,expiresAt:new Date(data.claims.exp*1000).toISOString(),capabilities:["annienexus:read","radar:read"]};
+  const { getAuth, sessionUser } = await import("./auth");
+  if (!getAuth()) return { state: "unconfigured" };
+  const user = await sessionUser(request.headers);
+  if (!user) return { state: "anonymous" };
+  return { state: "authenticated", userId: user.id, expiresAt: user.expiresAt.toISOString(), capabilities: ["annienexus:read", "radar:read"] };
 } };
 export async function authorizeRead(
   request: Request, capability: Capability,

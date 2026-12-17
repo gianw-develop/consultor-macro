@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { createClient, type Session } from "@supabase/supabase-js";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { authClient, cancelled } from "./auth-client";
 import { Brand } from "./brand";
 import { DotMatrix } from "./dot-matrix";
 import "./access.css";
 
 const NOTICE: Record<string, string> = { "enlace-invalido": "ENLACE CADUCADO" };
-type Mode = "email" | "code" | "password" | "offer";
+type Mode = "email" | "code" | "offer";
 const PASSKEY_FLAG = "awn-passkey";
 const flag = { get() { try { return localStorage.getItem(PASSKEY_FLAG) === "1"; } catch { return false; } }, set() { try { localStorage.setItem(PASSKEY_FLAG, "1"); } catch { /* sin almacenamiento */ } } };
 
@@ -28,7 +28,7 @@ function OtpInput({ disabled }: { disabled: boolean }) {
   </div>;
 }
 
-export function AccessForm({ configured, destination = "/annienexus", notice, supabaseUrl, supabaseKey, codeByEmail = false }: { configured: boolean; destination?: string; notice?: string; supabaseUrl?: string; supabaseKey?: string; codeByEmail?: boolean }) {
+export function AccessForm({ configured, destination = "/annienexus", notice }: { configured: boolean; destination?: string; notice?: string }) {
   const [message, setMessage] = useState(notice ? NOTICE[notice] ?? "" : "");
   const [busy, setBusy] = useState(false);
   const [granted, setGranted] = useState(false);
@@ -38,8 +38,6 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
   const noop = () => () => {};
   const passkeys = useSyncExternalStore(noop, () => !!window.PublicKeyCredential, () => false);
   const hasPasskey = useSyncExternalStore(noop, flag.get, () => false);
-  // Cliente del navegador sin persistencia: la sesión se entrega al servidor, que la guarda en cookies httpOnly.
-  const supabase = useMemo(() => supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) : null, [supabaseUrl, supabaseKey]);
 
   useEffect(() => {
     const tick = () => setClock(new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "America/New_York", hour12: false }).format(new Date()));
@@ -47,108 +45,51 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
     return () => { clearInterval(t); clearTimeout(first); };
   }, []);
 
-  // Enlace del correo: Supabase devuelve la sesión en el fragmento (#access_token=…). Se entrega al servidor y se borra de la barra.
-  useEffect(() => {
-    const hash = new URLSearchParams(window.location.hash.slice(1));
-    const access_token = hash.get("access_token"), refresh_token = hash.get("refresh_token");
-    if (!access_token || !refresh_token) return;
-    history.replaceState(null, "", window.location.pathname + window.location.search);
-    let cancelled = false;
-    (async () => {
-      try {
-        const r = await fetch("/api/auth/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ access_token, refresh_token }) });
-        if (!r.ok) throw new Error("Enlace no válido");
-        if (cancelled) return;
-        // Con la sesión también en memoria se puede ofrecer activar Face ID en este dispositivo.
-        if (supabase && window.PublicKeyCredential && !flag.get() && !(await supabase.auth.setSession({ access_token, refresh_token })).error) { setMessage(""); setMode("offer"); return; }
-        setGranted(true); setTimeout(() => window.location.replace(destination), 600);
-      } catch (error) { if (!cancelled) setMessage((error instanceof Error ? error.message : "Sin conexión").toUpperCase()); }
-    })();
-    return () => { cancelled = true; };
-  }, [destination, supabase]);
-
   const fail = (error: unknown) => { setMessage((error instanceof Error && error.message ? error.message : "Sin conexión").toUpperCase().replace(/\.$/, "")); setBusy(false); };
   const go = () => { setGranted(true); setTimeout(() => window.location.replace(destination), 600); };
-  async function handOff(session: Session | null) {
-    if (!session) throw new Error("No se pudo iniciar la sesión");
-    const r = await fetch("/api/auth/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ access_token: session.access_token, refresh_token: session.refresh_token }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error ?? "Acceso no autorizado");
-  }
-
-  // Código de 6 cifras por correo (Neon Auth): el servidor solo lo envía a correos autorizados.
+  // Código de 6 cifras por correo: el servidor solo lo envía a correos autorizados.
   const post = (path: string, body: object) => fetch(`/api/auth/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
   async function sendCode(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); if (busy || (!supabase && !codeByEmail)) return;
+    e.preventDefault(); if (busy) return;
     setBusy(true); setMessage("");
-    if (codeByEmail) {
-      try {
-        const r = await post("email-otp/send-verification-otp", { email: email.trim().toLowerCase(), type: "sign-in" });
-        if (!r.ok) throw new Error(r.status === 429 ? "Demasiados intentos. Espera unos minutos" : "No se pudo enviar el código");
-        setMode("code"); setBusy(false);
-      } catch (error) { fail(error); }
-      return;
-    }
-    if (!supabase) return;
     try {
-      const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/acceso` } });
-      if (error) throw new Error(error.status === 429 ? "Demasiados intentos. Espera unos minutos" : "No se pudo enviar el código");
-      setMode("code"); setBusy(false); setMessage("");
+      const r = await post("email-otp/send-verification-otp", { email: email.trim().toLowerCase(), type: "sign-in" });
+      if (!r.ok) throw new Error(r.status === 429 ? "Demasiados intentos. Espera unos minutos" : "No se pudo enviar el código");
+      setMode("code"); setBusy(false);
     } catch (error) { fail(error); }
   }
 
   async function verifyCode(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); if (busy || (!supabase && !codeByEmail)) return;
+    e.preventDefault(); if (busy) return;
     const token = String(new FormData(e.currentTarget).get("code") ?? "").replace(/\D/g, "");
     setBusy(true); setMessage("");
-    if (codeByEmail) {
-      try {
-        const r = await post("sign-in/email-otp", { email: email.trim().toLowerCase(), otp: token });
-        if (!r.ok) throw new Error(r.status === 429 ? "Demasiados intentos. Espera unos minutos" : "Código incorrecto o caducado");
-        go();
-      } catch (error) { fail(error); }
-      return;
-    }
-    if (!supabase) return;
     try {
-      const { data, error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: "email" });
-      if (error) throw new Error("Código incorrecto o caducado");
-      await handOff(data.session);
+      const r = await post("sign-in/email-otp", { email: email.trim().toLowerCase(), otp: token });
+      if (!r.ok) throw new Error(r.status === 429 ? "Demasiados intentos. Espera unos minutos" : "Código incorrecto o caducado");
+      // Ya dentro: si este dispositivo admite Face ID y aún no lo tiene, se ofrece activarlo.
       if (passkeys && !hasPasskey) { setMode("offer"); setBusy(false); return; }
       go();
     } catch (error) { fail(error); }
   }
 
   async function faceId() {
-    if (busy || !supabase) return;
+    if (busy) return;
     setBusy(true); setMessage("");
     try {
-      const { data, error } = await supabase.auth.signInWithPasskey();
-      if (error) throw new Error("Face ID no disponible. Entra con el código");
-      await handOff(data.session); go();
-    } catch (error) { fail(error); }
-  }
-
-  async function registerFaceId() {
-    if (busy || !supabase) return;
-    setBusy(true); setMessage("");
-    try {
-      const { error } = await supabase.auth.registerPasskey();
-      if (error) throw new Error("No se pudo activar Face ID");
+      const res = await authClient.signIn.passkey();
+      if (res?.error) throw new Error(cancelled(res.error.message) ? "Cancelado" : "Face ID no disponible. Entra con el código");
       flag.set(); go();
     } catch (error) { fail(error); }
   }
 
-  async function password(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); if (busy) return;
-    const data = new FormData(e.currentTarget);
+  async function registerFaceId() {
+    if (busy) return;
     setBusy(true); setMessage("");
     try {
-      const response = await fetch("/api/auth/entry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "login", email: String(data.get("email") ?? "").trim(), password: String(data.get("password") ?? "") }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      go();
+      const res = await authClient.passkey.addPasskey({ name: "AWNexus" });
+      if (res?.error) throw new Error(cancelled(res.error.message) ? "Cancelado" : "No se pudo activar Face ID");
+      flag.set(); go();
     } catch (error) { fail(error); }
   }
 
@@ -167,7 +108,6 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
             <div className="term-field"><span aria-hidden="true">&gt;</span><input id="term-email" type="email" name="email" autoComplete="username webauthn" required value={email} onChange={e => setEmail(e.target.value)} disabled={disabled} autoFocus spellCheck={false} /><i className="term-caret" aria-hidden="true" /></div>
             <button className="term-go" disabled={disabled}>{busy ? "ENVIANDO…" : "ENVIAR CÓDIGO"} <kbd>↵</kbd></button>
             {passkeys && <button type="button" className="term-alt" onClick={faceId} disabled={disabled}>ENTRAR CON FACE ID</button>}
-            <button type="button" className="term-link" onClick={() => { setMode("password"); setMessage(""); }} disabled={disabled}>Entrar con clave</button>
           </form>}
           {mode === "code" && <form onSubmit={verifyCode}>
             <p className="term-hint">Código de 6 dígitos enviado a {email.trim().toLowerCase()}</p>
@@ -181,14 +121,6 @@ export function AccessForm({ configured, destination = "/annienexus", notice, su
             <button className="term-go" onClick={registerFaceId} disabled={disabled}>{busy ? "ACTIVANDO…" : "ACTIVAR FACE ID"}</button>
             <button type="button" className="term-link" onClick={go} disabled={disabled}>Ahora no</button>
           </div>}
-          {mode === "password" && <form onSubmit={password}>
-            <label className="term-label" htmlFor="term-email2">CORREO</label>
-            <div className="term-field"><span aria-hidden="true">&gt;</span><input id="term-email2" type="email" name="email" autoComplete="username" required disabled={disabled} autoFocus spellCheck={false} /></div>
-            <label className="term-label" htmlFor="term-password">CLAVE</label>
-            <div className="term-field"><span aria-hidden="true">&gt;</span><input id="term-password" type="password" name="password" autoComplete="current-password" required maxLength={512} disabled={disabled} /><i className="term-caret" aria-hidden="true" /></div>
-            <button className="term-go" disabled={disabled}>{busy ? "VERIFICANDO…" : "ENTRAR"} <kbd>↵</kbd></button>
-            <button type="button" className="term-link" onClick={() => { setMode("email"); setMessage(""); }} disabled={disabled}>Entrar con código</button>
-          </form>}
           {granted && <p className="term-status ok" role="status">■ ACCESO CONCEDIDO</p>}
           {message && <p className="term-status err" role="status">■ {message}</p>}
         </>}
