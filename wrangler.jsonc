@@ -24,7 +24,7 @@
 		{ "binding": "DB", "database_name": "awnexus-db", "database_id": "c359f973-6d34-40b5-8b76-9b99381ad7cd", "migrations_dir": "migrations" }
 	],
 	"vars": {
-		"APP_ORIGIN": "https://awnexus.giancarlosweill.workers.dev",
+		"APP_ORIGIN": "https://consultormacro.com,https://awnexus.giancarlosweill.workers.dev",
 		"ANNIENEXUS_ALLOWED_EMAILS": "giancarlosweill@gmail.com"
 	},
 	"observability": { "enabled": true }

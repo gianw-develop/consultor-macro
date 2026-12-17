@@ -9,10 +9,10 @@ import { betterAuth } from "better-auth";
 import { emailOTP } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { emailAllowed } from "./auth-config";
+import { emailAllowed, originForHost } from "./auth-config";
 import { otpEmail } from "./otp-email";
 
-type Env = { DB?: D1Database; BETTER_AUTH_SECRET?: string; RESEND_API_KEY?: string; AUTH_EMAIL_FROM?: string; APP_ORIGIN?: string };
+type Env = { DB?: D1Database; BETTER_AUTH_SECRET?: string; RESEND_API_KEY?: string; AUTH_EMAIL_FROM?: string };
 type D1Database = Parameters<typeof betterAuth>[0]["database"] & object;
 
 const OTP_MINUTES = 10;
@@ -21,14 +21,11 @@ function env(): Env {
   try { return { ...process.env, ...(getCloudflareContext().env as Env) } as Env; } catch { return process.env as Env; }
 }
 
-/** Origen público de la web (APP_ORIGIN): fija las cookies, los orígenes de confianza y el dominio de las llaves de acceso. */
-export function appOrigin(): string { return (env().APP_ORIGIN ?? "https://consultormacro.com").replace(/\/+$/, ""); }
-
-async function sendCode(email: string, code: string) {
+async function sendCode(origin: string, email: string, code: string) {
   const e = env();
   const key = e.RESEND_API_KEY?.trim();
   if (!key) throw new Error("Falta RESEND_API_KEY");
-  const mail = otpEmail({ code, minutes: OTP_MINUTES }, appOrigin());
+  const mail = otpEmail({ code, minutes: OTP_MINUTES }, origin);
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -38,8 +35,9 @@ async function sendCode(email: string, code: string) {
   if (!res.ok) throw new Error(`Resend ${res.status}`);
 }
 
-function create() {
-  const e = env(), origin = appOrigin();
+/** El origen fija las cookies, los orígenes de confianza y el dominio de las llaves de acceso (Face ID). */
+function create(origin: string) {
+  const e = env();
   if (!e.DB || !e.BETTER_AUTH_SECRET) return null;
   return betterAuth({
     appName: "AWNexus",
@@ -58,26 +56,27 @@ function create() {
       emailOTP({
         otpLength: 6, expiresIn: OTP_MINUTES * 60, allowedAttempts: 5,
         // Correo no autorizado: no se envía nada (y la respuesta es la misma).
-        async sendVerificationOTP({ email, otp }) { if (emailAllowed(email)) await sendCode(email.trim().toLowerCase(), otp); },
+        async sendVerificationOTP({ email, otp }) { if (emailAllowed(email)) await sendCode(origin, email.trim().toLowerCase(), otp); },
       }),
       passkey({ rpID: new URL(origin).hostname, rpName: "AWNexus", origin }),
     ],
   });
 }
 
-let cached: { key: string; auth: NonNullable<ReturnType<typeof create>> } | null = null;
-/** Instancia de Better Auth (una por isolate y origen); null si faltan la base de datos o el secreto. */
-export function getAuth() {
-  const key = appOrigin();
-  if (cached?.key === key) return cached.auth;
-  const auth = create();
-  if (auth) cached = { key, auth };
+const cache = new Map<string, NonNullable<ReturnType<typeof create>>>();
+/** Instancia de Better Auth para el host de la petición (una por isolate y origen); null si faltan la base de datos o el secreto. */
+export function getAuth(host?: string | null) {
+  const origin = originForHost(host);
+  const hit = cache.get(origin);
+  if (hit) return hit;
+  const auth = create(origin);
+  if (auth) cache.set(origin, auth);
   return auth;
 }
 
 /** Usuario de la sesión (correo verificado y autorizado), o null. */
 export async function sessionUser(headers: Headers): Promise<{ id: string; email: string; expiresAt: Date } | null> {
-  const auth = getAuth();
+  const auth = getAuth(headers.get("host"));
   if (!auth) return null;
   try {
     const s = await auth.api.getSession({ headers });

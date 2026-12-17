@@ -12,13 +12,13 @@ const noStore = (r: Response) => { const out = new Response(r.body, r); out.head
 const notFound = () => noStore(NextResponse.json({ error: "No encontrado." }, { status: 404 }));
 
 export async function GET(request: NextRequest, ctx: Ctx) {
-  const path = (await ctx.params).path.join("/"), auth = getAuth();
+  const path = (await ctx.params).path.join("/"), auth = getAuth(request.headers.get("host"));
   if (!auth || !(AUTH_ROUTES.GET as readonly string[]).includes(path)) return notFound();
   return noStore(await auth.handler(request));
 }
 
 export async function POST(request: NextRequest, ctx: Ctx) {
-  const path = (await ctx.params).path.join("/"), auth = getAuth();
+  const path = (await ctx.params).path.join("/"), auth = getAuth(request.headers.get("host"));
   if (!auth || !(AUTH_ROUTES.POST as readonly string[]).includes(path)) return notFound();
   if (!sameOrigin(request)) return noStore(NextResponse.json({ error: "Origen no permitido." }, { status: 403 }));
   const raw = await request.text();

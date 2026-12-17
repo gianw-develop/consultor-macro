@@ -11,7 +11,7 @@ export interface SessionProvider {
 // Lectura: sesión del login propio (Better Auth en D1) con correo verificado y en la lista.
 export const sessionProvider: SessionProvider = { async resolve(request) {
   const { getAuth, sessionUser } = await import("./auth");
-  if (!getAuth()) return { state: "unconfigured" };
+  if (!getAuth(request.headers.get("host"))) return { state: "unconfigured" };
   const user = await sessionUser(request.headers);
   if (!user) return { state: "anonymous" };
   return { state: "authenticated", userId: user.id, expiresAt: user.expiresAt.toISOString(), capabilities: ["annienexus:read", "radar:read"] };
