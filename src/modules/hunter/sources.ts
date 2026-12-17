@@ -11,6 +11,7 @@ import { computeReading, type Breadth, type Raw, type Reading } from "./compute"
 import { FRED_SERIES, YAHOO_SERIES, fetchRaw, mergeRaw } from "./fetch-raw";
 import { evolution } from "./evolution";
 import { gldOunces } from "./risk";
+import { applyLive, livePrices } from "./live-prices";
 
 const BACKUP = baseline as unknown as Raw;
 const BREADTH = breadthSnapshot as unknown as Breadth;
@@ -19,7 +20,9 @@ export type Feed = "live" | "partial" | "backup";
 
 // Se guarda lo que haya llegado, serie a serie (lo que falte sale de la copia); solo se descarta si casi nada responde.
 const cachedRaw = unstable_cache(async () => {
-  const r = await fetchRaw(new Date(), BACKUP);
+  const [r, live] = await Promise.all([fetchRaw(new Date(), BACKUP), livePrices()]);
+  // Precio del momento (ThetaData vía Weill Terminal) encima del de Yahoo para SPX, NDX, VIX, SPY, QQQ, XLY, XLP y XLF.
+  if (live && applyLive(r.raw.yahoo, live)) r.via.push("ThetaData");
   const prices = r.yahooOk + r.altOk;
   if (r.fredOk + prices < 8) throw new Error(`fuentes insuficientes: FRED ${r.fredOk}/${FRED_SERIES.length}, precios ${prices}/${YAHOO_SERIES.length}`);
   // La copia de la Fed la renueva GitHub en cada publicación (L-V); se da por al día si tiene menos de 4 días (fin de semana incluido).
