@@ -4,8 +4,9 @@ import { CalculatorView } from "../../../modules/hunter/ui/calculator-view";
 import type { Regime } from "../../../modules/hunter/risk";
 
 export const metadata: Metadata = { title: "Calculadora · AWNexus" };
-export const dynamic = "force-static";
-export const revalidate = 900;
+// Se calcula en cada visita con los datos del momento (las fuentes se guardan 15 min).
+// En Cloudflare la copia estática no se regeneraba y la página se quedaba días con la lectura vieja.
+export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
 export default async function Page() {

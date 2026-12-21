@@ -3,9 +3,9 @@ import { getHunterReading } from "../../../modules/hunter/sources";
 import { CerebroView } from "../../../modules/hunter/ui/cerebro-view";
 
 export const metadata: Metadata = { title: "Cerebro · AWNexus" };
-// Página ya construida y servida al instante; se regenera sola cada 15 minutos (el acceso lo sigue comprobando el proxy).
-export const dynamic = "force-static";
-export const revalidate = 900;
+// Se calcula en cada visita con los datos del momento (las fuentes se guardan 15 min).
+// En Cloudflare la copia estática no se regeneraba y la página se quedaba días con la lectura vieja.
+export const dynamic = "force-dynamic";
 export const maxDuration = 45;
 
 export default async function Page() {
