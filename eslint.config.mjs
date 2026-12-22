@@ -10,6 +10,8 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     ".foundation-test-build/**",
+    ".open-next/**",
+    "cloudflare-worker.js",
     "out/**",
     "build/**",
     "next-env.d.ts",

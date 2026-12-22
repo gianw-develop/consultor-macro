@@ -105,6 +105,8 @@ export type Reading = {
   phase: Phase;
   /** Lo que está a punto de cambiar: gatillos de compra del método, con su distancia. */
   watch: Trigger[];
+  /** Capitulación (posible rebote): índice estirado bajo su EMA 50 y señales de venta forzada. Informativo, no vota. */
+  capitulation: { active: boolean; stretch: number; signals: string[]; text: string };
   sentences: string[];
   fed: { label: string; text: string };
   /** p3c: coincidentes con tarjeta (empleo, M04). */
@@ -578,6 +580,18 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     { id: "w-cli", label: "El CLI del G7 vuelve a subir", role: "voto a favor (puede decidir el veredicto)", now: fmt(last(g7)?.value, 2), target: "subida en el mes", gap: null, unit: "", hit: g7s > 0, fresh: g7s > 0 && g7prev <= 0, source: "M03 · M20",
       text: g7s > 0 ? "Sube: el CLI vota a favor." : `${g7s === 0 ? "Plano" : "Cae"} en el último dato.${cliWhen0 ? ` Próximo: ${cliWhen0}.` : ""}` },
   ];
+  // Capitulación (como el 15-dic): Nasdaq o S&P ≥3 % bajo su EMA 50 y 2 o más señales de venta forzada.
+  const spxToE50 = sNow / s50 - 1, stretch = Math.min(toE50, spxToE50);
+  const capSignals = [
+    rotation.alert.title.startsWith("Caen los dos") ? "venta general (XLY y XLP caen juntos)" : "",
+    soxGauge.state === "Prueba su mínimo" ? "el SOX prueba su mínimo" : "",
+    vixNow >= 25 ? `VIX en ${fmt(vixNow, 1)}` : "",
+    breadth.pct50 <= 30 ? `solo un ${fmt(breadth.pct50, 0)} % de acciones sobre su media de 50` : "",
+  ].filter(Boolean);
+  const capActive = stretch <= -0.03 && capSignals.length >= 2;
+  const capitulation = { active: capActive, stretch: stretch * 100, signals: capSignals,
+    text: capActive ? `Capitulación: índice ${fmt(stretch * 100, 1)} % bajo su EMA 50 con ${capSignals.join(", ")}. Posible rebote hacia la media si gira; en 2026 salió bien 1 de 2 veces.`
+      : stretch <= -0.03 ? `Índice ${fmt(stretch * 100, 1)} % bajo su EMA 50, sin señales de capitulación suficientes (${capSignals.length} de 2).` : "Sin capitulación." };
   // Orden: los recién cumplidos, luego los cumplidos y después los que están más cerca.
   watch.sort((a, b) => Number(b.fresh) - Number(a.fresh) || Number(b.hit) - Number(a.hit) || (a.gap === null ? 1 : 0) - (b.gap === null ? 1 : 0) || Math.abs(a.gap ?? 0) / (a.unit === "pp" ? 0.5 : 1) - Math.abs(b.gap ?? 0) / (b.unit === "pp" ? 0.5 : 1));
 
@@ -626,7 +640,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   return {
     asOf, fetchedAt: raw.fetchedAt, live, fedRate: fedNow, ticker,
     regime: { name, toward, body, x: cur.x, y: cur.y, trail, next: { name: nextName, condition: NEXT[name][0], now: NEXT[name][1] }, shifts, pending, events },
-    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, watch, sentences: threeSentences(),
+    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, watch, capitulation, sentences: threeSentences(),
     fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, lagging, sectors, rotation, breadth,
     agenda, answers, takes,
   };
