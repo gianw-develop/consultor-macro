@@ -247,3 +247,17 @@ textarea.h-input{resize:vertical}
 .h-filter{font-size:12.5px;color:var(--muted);border-left:3px solid var(--line);padding:2px 0 2px 8px;margin:0}
 .h-filter.on{color:var(--warn);border-left-color:var(--warn)}
 .h-votes{color:var(--amber)}
+
+/* Lo que está a punto de cambiar (gatillos de compra) */
+.h-watch{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px}
+.h-watch ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.h-watch li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:start}
+.h-watch li p{margin:2px 0;font-size:14px}
+.h-wgap{font-size:17px;font-weight:600;color:var(--warn);text-align:right;padding-top:1px}
+.h-watch li.hit .h-wgap{color:var(--bull)}
+.h-watch li.hit b{color:var(--bull)}
+.h-alert{border:2px solid var(--bull);border-radius:12px;padding:14px 16px;background:var(--bull-soft)}
+.h-alert b{font-size:18px;color:var(--bull)}
+.h-alert p{margin:6px 0 0;font-size:15px}
+.h-alert small{display:block;margin-top:8px;color:var(--muted)}
+@media (max-width:560px){.h-watch li{grid-template-columns:56px minmax(0,1fr)}.h-wgap{font-size:15px}}

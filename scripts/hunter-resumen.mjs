@@ -28,8 +28,12 @@ const day = d => new Date(`${d}T12:00:00Z`).toLocaleDateString("es-ES", { weekda
 const line = c => `${c.effect === "bull" ? "+" : "−"} ${c.label}: ${c.from ? `${c.from} → ${c.to}` : c.to}`;
 const out = [];
 if (alerts.length) out.push("ALERTAS", ...alerts, "");
+const fresh = r.watch.filter(w => w.fresh);
+if (fresh.length) out.push("⚑ CAMBIO IMPORTANTE HOY", ...fresh.map(w => `⚑ ${w.label} · ${w.role}. ${w.text}`), "(Lectura del método, no una recomendación: la decisión es tuya.)", "");
 out.push(`RADAR CAZADOR · cierre del ${day(r.asOf)}`);
 out.push("", "HOY EN TRES FRASES", ...r.sentences.map((x, i) => `${i + 1}. ${x}`), "");
+const gapTxt = w => w.hit ? "✓" : w.gap === null ? "—" : w.unit === "pp" ? `${Math.abs(w.gap).toFixed(2).replace(".", ",")} pp` : `${Math.abs(w.gap).toFixed(1).replace(".", ",")} %`;
+out.push("LO QUE ESTÁ A PUNTO DE CAMBIAR (gatillos de compra)", ...r.watch.map(w => `${gapTxt(w).padStart(7)}  ${w.label} · ${w.role} — ${w.text}`), "");
 out.push(`Veredicto: ${r.verdict.label}${r.verdict.sub ? ` (${r.verdict.sub})` : ""}`);
 out.push(`Adelantados (M04): ${r.lead.bear.length} en contra · ${r.lead.bull.length} a favor · precio: ${r.lead.priceNote}`);
 if (r.lead.bear.length) out.push(`  En contra: ${r.lead.bear.map(v => v.label).join(", ")}`);

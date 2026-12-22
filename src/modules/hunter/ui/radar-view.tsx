@@ -34,6 +34,20 @@ function InfoCard({ c, votes = false }: { c: Card; votes?: boolean }) {
 const shortDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
 
 /** M04: adelantados uno a uno, a favor y en contra, con la regla de los 3 alineados. */
+/** Lo que está a punto de cambiar: los gatillos de compra del método, con su distancia de hoy. */
+function WatchPanel({ r }: { r: Reading }) {
+  const fresh = r.watch.filter(w => w.fresh);
+  const gap = (w: Reading["watch"][number]) => w.hit ? "✓" : w.gap === null ? "—" : w.unit === "pp" ? `${fmt(Math.abs(w.gap), 2)} pp` : `${fmt(Math.abs(w.gap), 1)} %`;
+  return <div className="h-watch" id="gatillos">
+    {fresh.length > 0 && <div className="h-alert" role="alert"><b>⚑ Cambio importante hoy</b>{fresh.map(w => <p key={w.id}><b>{w.label}</b> · {w.role}. {w.text}</p>)}<small>Lectura del método, no una recomendación. La decisión de entrar es tuya.</small></div>}
+    <span className="lbl">Lo que está a punto de cambiar · gatillos de compra del método</span>
+    <ul>{r.watch.map(w => <li key={w.id} className={w.hit ? "hit" : ""}>
+      <span className="h-wgap mono">{gap(w)}</span>
+      <div><b>{w.label}</b> <small className="muted">· {w.role} ({w.source})</small><p>{w.text}</p><small className="muted mono">Hoy {w.now} · {w.target}</small></div>
+    </li>)}</ul>
+  </div>;
+}
+
 function LeadPanel({ r }: { r: Reading }) {
   const L = r.lead, col = (list: Reading["lead"]["bear"], tone: "bear" | "bull", title: string) => <div className="h-panel">
     <h3 style={{ fontSize: 15, color: `var(--${tone})` }}>{title} · {list.length}</h3>
@@ -221,6 +235,7 @@ export function RadarView({ r }: { r: Reading }) {
           </div>
           </div>
         </div>
+        <WatchPanel r={r} />
         <div className="h-answer"><span className="lbl">Hoy en tres frases</span>{r.sentences.map((s, i) => <p key={i}>{i + 1}. {s}</p>)}</div>
         <Evolution r={r} />
         <ol className="h-route h-row" data-balance="170">

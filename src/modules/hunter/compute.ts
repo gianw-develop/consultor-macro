@@ -76,6 +76,9 @@ export type RotationDay = { d: string; xlp: number; xlpCh: number; xly: number; 
 export type Rotation = { days: RotationDay[]; xlp5: number; xly5: number; ratio5: number; streak: number; ratioVsE20: number; alert: { tone: CardTone; title: string; text: string };
   /** Lujo y financiero frente a básico, base 100 hace 60 sesiones, y su distancia a la regla del −10 (ROC 5 semanal, M17). */
   pair: { d: string[]; xly: number[]; xlf: number[]; xly60: number; xlf60: number; xly5: number; xlf5: number; roc5: { xly: number; xlf: number }; reading: string; tone: CardTone } };
+/** Gatillo del método: qué tiene que pasar para dar compra y lo lejos que está hoy. */
+export type Trigger = { id: string; label: string; role: string; now: string; target: string; gap: number | null; unit: "%" | "pp" | ""; hit: boolean; fresh: boolean; text: string; source: string };
+
 export type Reading = {
   asOf: string; fetchedAt: string; live: boolean;
   /** Techo del rango objetivo de la Fed (%). */
@@ -100,6 +103,8 @@ export type Reading = {
   /** M04: los indicadores adelantados, uno a uno, y el precio como confirmación. Con 3 o más alineados se actúa. */
   lead: Lead;
   phase: Phase;
+  /** Lo que está a punto de cambiar: gatillos de compra del método, con su distancia. */
+  watch: Trigger[];
   sentences: string[];
   fed: { label: string; text: string };
   /** p3c: coincidentes con tarjeta (empleo, M04). */
@@ -547,6 +552,35 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     if (phase.n === 3 && (name === "Boom inflacionario" || name === "Boom desinflacionario")) takes.p1 = `El cuadrante todavía es ${name}, pero el CLI del G7 dejó de crecer (fase 3: primera alerta del M03) y las señales están empatadas. No es momento de abrir compras nuevas: esperar al próximo dato del CLI. Si cae, el sesgo pasa a bajista y toca vender rebotes.`;
   }
 
+  // ── Lo que está a punto de cambiar: los gatillos de compra del método y su distancia (se recalcula cada día) ──
+  const agendaWhen = (re: RegExp) => { const a = agenda.find(x => re.test(x.title)); return a ? a.when.replace(/ · fecha aproximada$/, "").replace(/^Hacia el /, "hacia el ") : null; };
+  const prevOf = (p: Point[], k = 2) => p[p.length - k]?.value ?? NaN;
+  const pctTo = (now: number, target: number) => (target / now - 1) * 100;
+  const e50s = ema(spxD, 50), e200s = ema(spxD, 200), ndxE200D = ema(ndxD, 200), ndxE50D = ema(ndxD, 50);
+  const aboveBoth = (v: number, a: number, b: number) => v > a && v > b;
+  const priceTrig = (id: string, name: string, d: Point[], a: Point[], b: Point[]): Trigger => {
+    const now = last(d)?.value ?? NaN, m50 = last(a)?.value ?? NaN, m200 = last(b)?.value ?? NaN, top = Math.max(m50, m200);
+    const hit = aboveBoth(now, m50, m200), fresh = hit && !aboveBoth(prevOf(d), prevOf(a), prevOf(b));
+    const gap = hit ? 0 : pctTo(now, top);
+    return { id, label: `${name} sobre sus dos medias (EMA 50 y 200)`, role: "confirmación del precio (no basta sola)", now: fmt(now, 0), target: `EMA 50 ${fmt(m50, 0)} · EMA 200 ${fmt(m200, 0)}`, gap, unit: "%", hit, fresh, source: "M20 · M04",
+      text: hit ? `${fresh ? "En el último cierre pasa" : "Sigue"} por encima de sus dos medias: el precio confirma.` : `Le falta ${fmt(gap, 1, { sign: true, unit: " %" })} para cerrar sobre las dos (${now > Math.min(m50, m200) ? "ya supera una" : "está bajo las dos"}).` };
+  };
+  const rHit = aboveBoth(rNow, r50, r200), rFresh = rHit && !aboveBoth(prevOf(xlyxlp), prevOf(e50), prevOf(e200)), rGap = rHit ? 0 : pctTo(rNow, Math.max(r50, r200));
+  const cpiHit = !cpiAbove, cpiFresh = cpiHit && (last(cpiY, 2)?.value ?? NaN) > (last(cpiE, 2)?.value ?? NaN);
+  const cpiWhen = agendaWhen(/^IPC/), cliWhen0 = agendaWhen(/CLI/);
+  const watch: Trigger[] = [
+    { id: "w-xlyxlp", label: "XLY/XLP recupera sus dos medias (lujo frente a básico)", role: "señal de compra de la mentoría", now: fmt(rNow, 3), target: `EMA 50 ${fmt(r50, 3)} · EMA 200 ${fmt(r200, 3)}`, gap: rGap, unit: "%", hit: rHit, fresh: rFresh, source: "M12 · M15 · M16",
+      text: rHit ? `${rFresh ? "En el último cierre recupera" : "Sigue sobre"} sus dos medias: según la mentoría, cuando pasa esto el mercado suele subir con fuerza.` : `${rNow > r50 ? "Ya está sobre la EMA 50; " : rNow > r200 ? "Ya está sobre la EMA 200; " : ""}le falta ${fmt(rGap, 1, { sign: true, unit: " %" })} para recuperar ${rNow > r50 ? "la EMA 200" : rNow > r200 ? "la EMA 50" : "las dos"}.` },
+    priceTrig("w-spx", "El S&P 500", spxD, e50s, e200s),
+    priceTrig("w-ndx", "El Nasdaq 100", ndxD, ndxE50D, ndxE200D),
+    { id: "w-cpi", label: "La inflación cruza por debajo de su EMA de 10 meses", role: "condición de compra del M20", now: fmt(cpiNow, 2, { unit: " %" }), target: `EMA 10 ${fmt(cpiEma, 2, { unit: " %" })}`, gap: cpiHit ? 0 : cpiNow - cpiEma, unit: "pp", hit: cpiHit, fresh: cpiFresh, source: "M20 · M09",
+      text: cpiHit ? `${cpiFresh ? "Este mes cruza" : "Está"} por debajo: condición de compra del M20 cumplida.` : `Le faltan ${fmt(cpiNow - cpiEma, 2)} puntos; ${cpiRising ? "aún sube" : "ya va bajando"}.${cpiWhen ? ` Próximo IPC: ${cpiWhen}.` : ""}` },
+    { id: "w-cli", label: "El CLI del G7 vuelve a subir", role: "voto a favor (puede decidir el veredicto)", now: fmt(last(g7)?.value, 2), target: "subida en el mes", gap: null, unit: "", hit: g7s > 0, fresh: g7s > 0 && g7prev <= 0, source: "M03 · M20",
+      text: g7s > 0 ? "Sube: el CLI vota a favor." : `${g7s === 0 ? "Plano" : "Cae"} en el último dato.${cliWhen0 ? ` Próximo: ${cliWhen0}.` : ""}` },
+  ];
+  // Orden: los recién cumplidos, luego los cumplidos y después los que están más cerca.
+  watch.sort((a, b) => Number(b.fresh) - Number(a.fresh) || Number(b.hit) - Number(a.hit) || (a.gap === null ? 1 : 0) - (b.gap === null ? 1 : 0) || Math.abs(a.gap ?? 0) / (a.unit === "pp" ? 0.5 : 1) - Math.abs(b.gap ?? 0) / (b.unit === "pp" ? 0.5 : 1));
+
   // ── Hoy en tres frases: veredicto · economía y Fed · mercado ahora. Se escriben solas con los datos del día. ──
   takes.p7 = lead.side === "bear" ? "Sesgo bajista: nada de compras nuevas; vender los rebotes hacia la EMA 50 con tamaño pequeño y la salida (stop) por encima de la media. La decisión de entrar es tuya."
     : lead.side === "bull" ? "Sesgo alcista: comprar los retrocesos hacia la media, con tamaño definido y la salida por debajo. La decisión de entrar es tuya."
@@ -575,7 +609,13 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     const soxG = soxGauge.state, oilG = oilGauge.state;
     const soxTxt = soxG === "Prueba su mínimo" ? "el SOX prueba su mínimo: si aguanta, puede venir un rebote" : soxG === "Rompe su mínimo" ? "el SOX rompe su mínimo: el líder sigue cayendo" : soxG === "Recupera su media" ? "el SOX recupera su media: el líder respira" : "el SOX sigue bajo su media";
     const oilTxt = oilG.startsWith("Baja") ? `El petróleo alivia (${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes)` : oilG.startsWith("Sube") ? `El petróleo presiona (${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes)` : "El petróleo no marca dirección";
-    const f3 = `${rot} y ${pos}: ${act}. ${oilTxt} y ${soxTxt}.`;
+    const short: Record<string, string> = { "w-xlyxlp": "XLY/XLP", "w-spx": "el S&P", "w-ndx": "el Nasdaq", "w-cpi": "la inflación", "w-cli": "el CLI del G7" };
+    const fresh = watch.filter(w => w.fresh), near = watch.filter(w => !w.hit && w.gap !== null && (w.unit === "%" ? Math.abs(w.gap) <= 3 : Math.abs(w.gap) <= 0.5));
+    const gapTxt = (w: Trigger) => w.unit === "pp" ? `${short[w.id]} a ${fmt(Math.abs(w.gap ?? 0), 2)} puntos de cruzar su EMA 10` : w.id === "w-xlyxlp" ? `XLY/XLP a ${fmt(Math.abs(w.gap ?? 0), 1)} % de su EMA 200` : `${short[w.id]} a ${fmt(Math.abs(w.gap ?? 0), 1)} % de sus dos medias`;
+    const done: Record<string, string> = { "w-xlyxlp": "XLY/XLP recupera sus dos medias (señal de compra de la mentoría)", "w-spx": "el S&P cierra sobre sus dos medias (confirmación del precio)", "w-ndx": "el Nasdaq cierra sobre sus dos medias (confirmación del precio)", "w-cpi": "la inflación cruza bajo su EMA 10 (condición de compra del M20)", "w-cli": "el CLI del G7 vuelve a subir" };
+    const watchTxt = fresh.length ? `En el último cierre: ${list(fresh.map(w => done[w.id]))}`
+      : near.length ? `Cerca del gatillo de compra: ${list(near.slice(0, 3).map(gapTxt))}` : "Ningún gatillo de compra cerca";
+    const f3 = lead.side ? `${rot} y ${pos}: ${act}. ${oilTxt} y ${soxTxt}.` : `${rot} y ${pos}. ${watchTxt}. ${oilTxt} y ${soxTxt}.`;
     return [f1.trim(), f2, f3];
   };
   const tk = (label: string, sym: string, digits: number, unit = "") => { const s = close(sym); return { label, value: `${fmt(last(s)?.value, digits)}${unit}`, change: change(s, 1) }; };
@@ -586,7 +626,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   return {
     asOf, fetchedAt: raw.fetchedAt, live, fedRate: fedNow, ticker,
     regime: { name, toward, body, x: cur.x, y: cur.y, trail, next: { name: nextName, condition: NEXT[name][0], now: NEXT[name][1] }, shifts, pending, events },
-    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, sentences: threeSentences(),
+    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, watch, sentences: threeSentences(),
     fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, lagging, sectors, rotation, breadth,
     agenda, answers, takes,
   };
