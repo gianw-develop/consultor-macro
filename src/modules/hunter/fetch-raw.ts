@@ -142,6 +142,21 @@ export async function fetchRaw(now = new Date(), backup?: Raw, fredKey = process
   const priceBlock = async () => {
     const yahoo = await Promise.all(YAHOO_SERIES.map(async s => [s, parseYahoo(await yahooSlot(() => get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=2y&interval=1d`, 8_000, 2)) ?? "")] as const));
     const map: Record<string, Point[]> = Object.fromEntries(yahoo);
+    // Yahoo a veces deja un día de mercado sin cierre en la serie larga: si en los últimos 2 meses falta un día que sí tienen
+    // la mayoría de las series, se vuelve a pedir la serie corta (3 meses) y se rellena ese hueco.
+    {
+      const recent = (p: Point[]) => p.filter(x => x.period >= addDay(today, -62));
+      const count = new Map<string, number>(); const withData = yahoo.filter(([, p]) => p.length);
+      for (const [, p] of withData) for (const x of recent(p)) count.set(x.period, (count.get(x.period) ?? 0) + 1);
+      const marketDays = [...count].filter(([, n]) => n >= withData.length / 2).map(([d]) => d);
+      await Promise.all(withData.map(async ([sym, p]) => {
+        const have = new Set(recent(p).map(x => x.period)), missing = marketDays.filter(d => !have.has(d));
+        if (!missing.length) return;
+        const short = parseYahoo(await yahooSlot(() => get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=3mo&interval=1d`, 8_000, 2)) ?? "");
+        const fill = short.filter(x => missing.includes(x.period));
+        if (fill.length) map[sym] = [...map[sym], ...fill].sort((a, b) => a.period.localeCompare(b.period));
+      }));
+    }
     const yahooOk = yahoo.filter(([, p]) => p.length > 0).length;
     if (yahooOk) via.push("Yahoo");
     let altOk = 0;

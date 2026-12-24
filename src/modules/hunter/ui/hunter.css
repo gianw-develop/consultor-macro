@@ -268,7 +268,11 @@ textarea.h-input{resize:vertical}
 .h-leaders li{display:grid;gap:3px;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .h-lhead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
 .h-lval .big{font-size:20px;font-weight:600}
-.h-ltr{font-size:12.5px;color:var(--muted)}.h-ltr.up{color:var(--bull)}.h-ltr.dn{color:var(--bear)}
+.h-lstate{margin:0;font-size:13.5px;color:var(--warn)}.h-lstate.up{color:var(--bull)}.h-lstate.dn{color:var(--bear)}
+.h-lval small{display:block;font-size:11.5px;margin-top:2px}
+.h-lhead .h-pill{white-space:nowrap;flex:none}
+.h-lmain{display:grid;gap:4px;border:1px solid var(--warn);border-radius:10px;padding:10px 12px;background:var(--warn-soft)}
+.h-lmain .h-lval .big{font-size:24px}
 .h-leaders small{font-size:12px;line-height:1.45}
 .h-prow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px}
 .h-preview{display:grid;gap:6px;border-left:3px solid var(--line)}
