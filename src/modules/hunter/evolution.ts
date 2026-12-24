@@ -82,12 +82,12 @@ export function diffReadings(before: Reading, now: Reading): Change[] {
     if (!b || b.side === n.side) continue;
     out.push({ kind: "signal", label: `Señal · ${n.label}`, from: word(b.side), to: word(n.side), effect: val(n.side) > val(b.side) ? "bull" : "bear" });
   }
-  // 3. Filtro de inflación (M20).
-  if (before.lead && now.lead && before.lead.filter.on !== now.lead.filter.on) out.push({ kind: "event", label: "Filtro de inflación (M20)", from: before.lead.filter.on ? "activo" : "inactivo", to: now.lead.filter.on ? "activo: las señales a favor no cuentan" : "inactivo: cuentan las dos direcciones", effect: now.lead.filter.on ? "bear" : "bull" });
+  // 3. Filtro de inflación.
+  if (before.lead && now.lead && before.lead.filter.on !== now.lead.filter.on) out.push({ kind: "event", label: "Filtro de inflación", from: before.lead.filter.on ? "activo" : "inactivo", to: now.lead.filter.on ? "activo: las señales a favor no cuentan" : "inactivo: cuentan las dos direcciones", effect: now.lead.filter.on ? "bear" : "bull" });
   // 4. Precio frente a sus medias.
   if (before.lead && now.lead && before.lead.price !== now.lead.price) { const w = (p: string) => p === "bear" ? "bajo sus medias" : p === "bull" ? "sobre sus medias" : "entre medias"; out.push({ kind: "event", label: "Precio (Nasdaq y S&P)", from: w(before.lead.price), to: w(now.lead.price), effect: rank(now.lead.price) > rank(before.lead.price) ? "bull" : "bear" }); }
-  // 5. Fase del ciclo (M03).
-  if (before.phase && now.phase && (before.phase.n !== now.phase.n || before.phase.state !== now.phase.state)) out.push({ kind: "event", label: "Fase del ciclo (M03)", from: `${before.phase.n} · ${before.phase.state}`, to: `${now.phase.n} · ${now.phase.state}`, effect: now.phase.n === 1 || now.phase.n === 2 && before.phase.n > 2 ? "bull" : "bear" });
+  // 5. Fase del ciclo.
+  if (before.phase && now.phase && (before.phase.n !== now.phase.n || before.phase.state !== now.phase.state)) out.push({ kind: "event", label: "Fase del ciclo", from: `${before.phase.n} · ${before.phase.state}`, to: `${now.phase.n} · ${now.phase.state}`, effect: now.phase.n === 1 || now.phase.n === 2 && before.phase.n > 2 ? "bull" : "bear" });
   // 6. Decisión de la Fed.
   if (Number.isFinite(before.fedRate) && Number.isFinite(now.fedRate) && before.fedRate !== now.fedRate) {
     const up = now.fedRate > before.fedRate, range = (u: number) => `${pct(u - 0.25)}–${pct(u)} %`;
@@ -107,7 +107,7 @@ export function diffReadings(before: Reading, now: Reading): Change[] {
   for (const s of steps(now)) {
     const was = prev.get(s.id);
     if (was === undefined || was === s.ok) continue;
-    out.push({ kind: "step", label: `${s.group} (M20) · ${s.label}`, from: "", to: s.ok ? "ahora se cumple" : "ya no se cumple", effect: s.ok === (s.side === "bull") ? "bull" : "bear" });
+    out.push({ kind: "step", label: `${s.group} · ${s.label}`, from: "", to: s.ok ? "ahora se cumple" : "ya no se cumple", effect: s.ok === (s.side === "bull") ? "bull" : "bear" });
   }
   return out;
 }

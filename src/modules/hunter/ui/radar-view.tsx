@@ -45,18 +45,18 @@ function nextPoint(r: Reading) {
   return `El punto de ${mes} llegará con el CLI${cli ? ` (${cli.toLowerCase()})` : ""} y el IPC de ${mes}${cpi ? ` (${cpi.toLowerCase()})` : " (a mediados del mes siguiente)"}.`;
 }
 
-/** Adelantados (M01): lo primero que hay que mirar. El CLI del G7, el principal, arriba y destacado. */
+/** Adelantados: lo primero que hay que mirar. El CLI del G7, el principal, arriba y destacado. */
 function LeadersPanel({ r }: { r: Reading }) {
   const vote = (l: Reading["leaders"][number]) => l.vote === "bull" ? <span className="h-pill bull">a favor</span> : l.vote === "bear" ? <span className="h-pill bear">en contra</span> : l.alert ? <span className="h-pill warn">en alerta</span> : <span className="h-pill flat">no vota</span>;
   const row = (l: Reading["leaders"][number]) => <>
     <div className="h-lhead"><b>{l.label}</b>{vote(l)}</div>
     <div className="h-lval"><span className="mono big">{l.now}</span> <small className="muted mono">{l.prev}</small></div>
     <p className={`h-lstate ${l.good === true ? "up" : l.good === false ? "dn" : "al"}`}>{l.state}</p>
-    <small className="muted">Anticipa: {l.anticipates} · próximo dato: {l.next.split(" · ").slice(0, 2).join(" · ")} · {l.source}</small>
+    <small className="muted">Anticipa: {l.anticipates} · próximo dato: {l.next.split(" · ").slice(0, 2).join(" · ")}</small>
   </>;
   const [main, ...rest] = r.leaders;
   return <div className="h-leaders" id="adelantados">
-    <span className="lbl">Indicadores adelantados · se mueven antes que la economía (M01)</span>
+    <span className="lbl">Indicadores adelantados · se mueven antes que la economía</span>
     {main && <div className="h-lmain">{row(main)}</div>}
     <ul>{rest.map(l => <li key={l.id}>{row(l)}</li>)}</ul>
     <p className="muted" style={{ fontSize: 13, margin: 0 }}>Confirman después · <b>coincidentes</b>: {r.coincident.map(c => `${c.label} ${c.value} (${c.note})`).join(" · ")}{r.cards.p3c.map(c => ` · ${c.title.split(" · ")[0]} ${c.now}`).join("")}. Verifican al final · <b>atrasados</b>: {r.lagging.map(c => `${c.label} ${c.value} (${c.note})`).join(" · ")}.</p>
@@ -86,7 +86,7 @@ function WatchPanel({ r }: { r: Reading }) {
     <span className="lbl">Lo que está a punto de cambiar · gatillos de compra del método</span>
     <ul>{r.watch.map(w => <li key={w.id} className={w.hit ? "hit" : ""}>
       <span className="h-wgap mono">{gap(w)}</span>
-      <div><b>{w.label}</b> <small className="muted">· {w.role} ({w.source})</small><p>{w.text}</p><small className="muted mono">Hoy {w.now} · {w.target}</small></div>
+      <div><b>{w.label}</b> <small className="muted">· {w.role}</small><p>{w.text}</p><small className="muted mono">Hoy {w.now} · {w.target}</small></div>
     </li>)}</ul>
   </div>;
 }
@@ -94,11 +94,11 @@ function WatchPanel({ r }: { r: Reading }) {
 function LeadPanel({ r }: { r: Reading }) {
   const L = r.lead, col = (list: Reading["lead"]["bear"], tone: "bear" | "bull", title: string) => <div className="h-panel">
     <h3 style={{ fontSize: 15, color: `var(--${tone})` }}>{title} · {list.length}</h3>
-    {list.length ? <ul className="h-chg">{list.map(v => <li key={v.id} className={tone}><b>{v.label}</b> <span className="muted">{v.detail} · {v.source}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>Ninguno.</p>}
+    {list.length ? <ul className="h-chg">{list.map(v => <li key={v.id} className={tone}><b>{v.label}</b> <span className="muted">{v.detail}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>Ninguno.</p>}
   </div>;
   return <div style={{ display: "grid", gap: 10 }}>
     <div className="h-row" data-balance="300">{col(L.bear, "bear", "Adelantados en contra")}{col(L.bull, "bull", "Adelantados a favor")}</div>
-    <p className="muted" style={{ fontSize: 13 }}>Regla del M04: Gregory exige al menos 3 indicadores alineados. Con 3 o más hacia un lado, y más que hacia el otro, hay sesgo (con el filtro de inflación activo, solo cuentan las señales en contra); el precio decide cuándo actuar: {L.priceNote}. Las 9 señales son las de las mentorías (M01 · M02 · M03 · M05 · M07 · M13 · M16 · M20); la inflación no vota: es el filtro del M20. Validado de marzo a diciembre de 2026: de las 7 compras con señales y precio de acuerdo, 6 subían a 20 días; las 2 ventas de noviembre (13 y 18) llegaron a −10,4 % y −7,7 %, y desde el 18-nov la lectura fue «vender rebotes» (incluido el 3-dic). Muestra pequeña.</p>
+    <p className="muted" style={{ fontSize: 13 }}>Regla: Gregory exige al menos 3 indicadores alineados. Con 3 o más hacia un lado, y más que hacia el otro, hay sesgo (con el filtro de inflación activo, solo cuentan las señales en contra); el precio decide cuándo actuar: {L.priceNote}. Las 9 señales son las de las mentorías; la inflación no vota: es el filtro del método. Validado de marzo a diciembre de 2026: de las 7 compras con señales y precio de acuerdo, 6 subían a 20 días; las 2 ventas de noviembre (13 y 18) llegaron a −10,4 % y −7,7 %, y desde el 18-nov la lectura fue «vender rebotes» (incluido el 3-dic). Muestra pequeña.</p>
   </div>;
 }
 
@@ -119,7 +119,7 @@ function RotationCard({ r }: { r: Reading }) {
   </article>;
 }
 
-/** Lujo y financiero frente a básico (base 100, 60 sesiones) y su distancia a la regla del −10 (M17). */
+/** Lujo y financiero frente a básico (base 100, 60 sesiones) y su distancia a la regla del −10. */
 function FinCard({ r }: { r: Reading }) {
   const P = r.rotation.pair, W = 560, H = 200, pad = 6, all = [...P.xly, ...P.xlf, 100];
   const lo = Math.min(...all), hi = Math.max(...all), span = Math.max(hi - lo, 1), n = Math.max(P.d.length - 1, 1);
@@ -141,9 +141,9 @@ function FinCard({ r }: { r: Reading }) {
       {[0, Math.floor(n / 2), n].map(i => P.d[i] && <text key={i} x={x(i)} y={H - 2} textAnchor={i === 0 ? "start" : i === n ? "end" : "middle"} fontSize={10} fill="var(--muted)" fontFamily="var(--font-mono)">{lab(i)}</text>)}
     </svg>
     <p className="muted" style={{ fontSize: 13 }}><b style={{ color: "var(--warn)" }}>━ XLY/XLP · lujo</b> · <b style={{ color: "#5aa9e6" }}>━ XLF/XLP · bancos</b> · base 100 hace 60 sesiones. En 5 sesiones: lujo {fmt(P.xly5, 1, { sign: true, unit: " %" })}, bancos {fmt(P.xlf5, 1, { sign: true, unit: " %" })}.</p>
-    <p className="lbl" style={{ marginTop: 4 }}>Distancia a la regla del −10 (ROC 5 semanas, M17)</p>
+    <p className="lbl" style={{ marginTop: 4 }}>Distancia a la regla del −10 (ROC 5 semanas)</p>
     {bar("Lujo", P.roc5.xly)}{bar("Bancos", P.roc5.xlf)}
-    <p className="muted" style={{ fontSize: 12.5 }}>La barra se llena hacia −10. Si las dos llegan a −10 a la vez, es la confirmación de venta del M20.</p>
+    <p className="muted" style={{ fontSize: 12.5 }}>La barra se llena hacia −10. Si las dos llegan a −10 a la vez, es la confirmación de venta del método.</p>
   </article>;
 }
 
@@ -219,7 +219,7 @@ function Steps({ title, list, tone }: { title: string; list: Step[]; tone: "bull
   const done = list.filter(s => s.ok).length;
   return <div className={`h-panel h-steps ${tone}`}>
     <h3 style={{ fontSize: 15 }}>{title} <span className={`h-pill ${done === list.length ? tone : done ? "warn" : "flat"}`}>{done} de {list.length}</span></h3>
-    <ol>{list.map(s => <li key={s.id} className={s.ok ? "ok" : ""}><span className="mark" aria-label={s.ok ? "cumplido" : "pendiente"}>{s.ok ? "✓" : "○"}</span><div><b>{s.label}</b><small>{s.detail} · {s.source}</small></div></li>)}</ol>
+    <ol>{list.map(s => <li key={s.id} className={s.ok ? "ok" : ""}><span className="mark" aria-label={s.ok ? "cumplido" : "pendiente"}>{s.ok ? "✓" : "○"}</span><div><b>{s.label}</b><small>{s.detail}</small></div></li>)}</ol>
   </div>;
 }
 
@@ -256,7 +256,7 @@ export function RadarView({ r }: { r: Reading }) {
             <p className="big"><span className={`h-pill ${r.verdict.tone}`}>{r.verdict.label}</span> {r.verdict.sub && <span className="h-pill warn">{r.verdict.sub}</span>}</p>
             <LeadMeter r={r} />
             {r.lead.against && <p className="h-today" style={{ color: `var(--${r.lead.against.startsWith("Rebote") ? "bear" : r.lead.against.startsWith("Caída") ? "bull" : "warn"})`, fontSize: 14 }}>{r.lead.against}</p>}
-            <div className="h-panel h-phase"><span className="lbl">Fase del ciclo (M03) · {r.phase.n} de 4</span><p style={{ fontSize: 15 }}><b>{r.phase.name}</b></p><p className="muted" style={{ fontSize: 13.5 }}>CLI del G7 en {fmt(r.phase.level, 2)}, {r.phase.state}. Favorece: {r.phase.favors}.</p></div>
+            <div className="h-panel h-phase"><span className="lbl">Fase del ciclo · {r.phase.n} de 4</span><p style={{ fontSize: 15 }}><b>{r.phase.name}</b></p><p className="muted" style={{ fontSize: 13.5 }}>CLI del G7 en {fmt(r.phase.level, 2)}, {r.phase.state}. Favorece: {r.phase.favors}.</p></div>
             <p className="mono" style={{ fontSize: 12 }}><Link href="/annienexus/cerebro" style={{ color: "var(--amber)" }}>Ver la tesis en el cerebro →</Link></p>
           </div>
           <div className="h-vright">
@@ -274,7 +274,7 @@ export function RadarView({ r }: { r: Reading }) {
           </div>
           <div className="h-vinfo">
 
-            {r.lead.fedNext && <div className="h-panel"><span className="lbl">Próxima Fed · {shortDate(r.lead.fedNext.date)}</span><p style={{ fontSize: 15 }}><b>{r.lead.fedNext.text.replace(/^el bono a 2 años /, "El bono a 2 años ")}</b></p><p className="muted" style={{ fontSize: 13.5 }}>El 2 años se adelanta a la Fed (M07 · M13). Tipo actual: {fmt(r.fedRate - 0.25, 2)}–{fmt(r.fedRate, 2)} %.</p></div>}
+            {r.lead.fedNext && <div className="h-panel"><span className="lbl">Próxima Fed · {shortDate(r.lead.fedNext.date)}</span><p style={{ fontSize: 15 }}><b>{r.lead.fedNext.text.replace(/^el bono a 2 años /, "El bono a 2 años ")}</b></p><p className="muted" style={{ fontSize: 13.5 }}>El 2 años se adelanta a la Fed. Tipo actual: {fmt(r.fedRate - 0.25, 2)}–{fmt(r.fedRate, 2)} %.</p></div>}
           </div>
           </div>
         </div>
@@ -294,14 +294,14 @@ export function RadarView({ r }: { r: Reading }) {
           <h3 style={{ fontSize: 15 }}>Cuadrante de régimen, últimos 12 meses</h3>
           <details className="h-info"><summary aria-label="Qué es el cuadrante de régimen">i</summary><dl className="x">{REGIME_INFO}</dl></details>
           <Quadrant regime={r.regime} />
-          <p className="muted" style={{ fontSize: 13 }}>En el centro, el reloj del ciclo: el punto recorre el carril en sentido contrario a las agujas del reloj (el orden de la M08); si va hacia atrás, retrocede. La aguja marca la fuerza de la señal: corta, régimen poco definido. ● Último punto: {monthLabel(r.regime.trail.at(-1)?.d)}. El reloj es mensual (M08 · M20): se mueve cuando salen a la vez el CLI del G7 y el IPC de ese mes. {nextPoint(r)} ○ Meses anteriores, más tenues cuanto más antiguos.</p>
+          <p className="muted" style={{ fontSize: 13 }}>En el centro, el reloj del ciclo: el punto recorre el carril en sentido contrario a las agujas del reloj (el orden del método); si va hacia atrás, retrocede. La aguja marca la fuerza de la señal: corta, régimen poco definido. ● Último punto: {monthLabel(r.regime.trail.at(-1)?.d)}. El reloj es mensual: se mueve cuando salen a la vez el CLI del G7 y el IPC de ese mes. {nextPoint(r)} ○ Meses anteriores, más tenues cuanto más antiguos.</p>
         </div>
         <div className="h-regime-side">
           <div className="h-panel"><h3 style={{ fontSize: 15 }}>Siguiente paso del ciclo: {r.regime.next.name}</h3>
             {r.regime.pending && <p style={{ fontSize: 14 }}><span className="h-pill warn">Posible cambio</span> El último dato apunta a {r.regime.pending}; se confirma si el mes que viene lo repite.</p>}
             <p style={{ fontSize: 14 }}>Qué tiene que pasar: {r.regime.next.condition}.</p>
             <p className="muted" style={{ fontSize: 13 }}>Hoy: {r.regime.next.now}.</p>
-            <p className="muted" style={{ fontSize: 12 }}>Orden habitual (M08): boom desinflacionario → boom inflacionario → estanflación → crisis deflacionaria → nuevo boom. Se cumple casi siempre, pero un choque (pandemia, guerra, energía) puede hacer que retroceda o se salte una etapa. Un cambio de cuadrante solo cuenta con 2 meses seguidos (M20).</p></div>
+            <p className="muted" style={{ fontSize: 12 }}>Orden habitual: boom desinflacionario → boom inflacionario → estanflación → crisis deflacionaria → nuevo boom. Se cumple casi siempre, pero un choque (pandemia, guerra, energía) puede hacer que retroceda o se salte una etapa. Un cambio de cuadrante solo cuenta con 2 meses seguidos.</p></div>
           <div className="h-panel"><h3 style={{ fontSize: 15 }}>Fechas importantes · 12 meses</h3>
             {r.regime.events.length ? <ul className="h-chg">{r.regime.events.map(e => <li key={e.d + e.kind} className={e.kind}><b>{e.d}</b> <span className="muted">{e.text}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 14 }}>Sin cambios de cuadrante ni giros en 12 meses.</p>}</div>
         </div>
@@ -315,10 +315,10 @@ export function RadarView({ r }: { r: Reading }) {
       <Stop id="p3" n={3} eyebrow="Crecimiento" title="¿La economía aguanta?" answer={r.answers.p3} take={r.takes.p3} next={["p4", "¿hacia dónde va el dinero?"]}>
         <h3 className="muted" style={{ fontSize: 15 }}>1 · Adelantados: avisan con meses de antelación <span style={{ fontSize: 13 }}>(● = vota en el veredicto)</span></h3>
         <div className="h-row" data-balance="250">{r.cards.p3.map(c => <InfoCard key={c.id} c={c} votes={voters.has(c.id)} />)}</div>
-        <h3 className="muted" style={{ fontSize: 15 }}>2 · Coincidentes: el presente (M01)</h3>
+        <h3 className="muted" style={{ fontSize: 15 }}>2 · Coincidentes: el presente</h3>
         <div className="h-row" data-balance="250">{r.cards.p3c.map(c => <InfoCard key={c.id} c={c} />)}</div>
         <div className="h-row h-mini" data-balance="150">{r.coincident.map(m => <div key={m.label}>{m.label}<span className="mono">{m.value}</span><span className="muted">{m.note}</span></div>)}</div>
-        <h3 className="muted" style={{ fontSize: 15 }}>3 · Atrasados: confirman después del giro (M01)</h3>
+        <h3 className="muted" style={{ fontSize: 15 }}>3 · Atrasados: confirman después del giro</h3>
         <div className="h-row h-mini" data-balance="150">{r.lagging.map(m => <div key={m.label}>{m.label}<span className="mono">{m.value}</span><span className="muted">{m.note}</span></div>)}</div>
       </Stop>
 
@@ -398,7 +398,7 @@ export function RadarView({ r }: { r: Reading }) {
 
       <Stop id="p7" n={7} eyebrow="El recuento" title="El recuento: ¿hay tendencia para cazar?" take={r.takes.p7} next={["p8", "qué viene"]}>
         <div className="h-answer"><span className="lbl">Veredicto</span><p className="big"><span className={`h-pill ${r.verdict.tone}`}>{r.verdict.label}</span> {r.verdict.sub && <span className="h-pill warn">{r.verdict.sub}</span>}</p>
-          <p>Primero mandan los adelantados (M04: 3 o más hacia un lado y más que hacia el otro), el precio decide cuándo actuar y la fase del ciclo (M03) da la convicción; la confirmación completa llega con el M20. Hoy: {r.lead.bear.length} adelantados en contra, {r.lead.bull.length} a favor; fase {r.phase.n} de 4, {r.phase.name.toLowerCase()}.</p></div>
+          <p>Primero mandan los adelantados (3 o más hacia un lado y más que hacia el otro), el precio decide cuándo actuar y la fase del ciclo da la convicción; la confirmación completa llega con las fórmulas del método. Hoy: {r.lead.bear.length} adelantados en contra, {r.lead.bull.length} a favor; fase {r.phase.n} de 4, {r.phase.name.toLowerCase()}.</p></div>
         <div className="h-row h-tally" data-balance="140">
           <div><b style={{ color: "var(--bear)" }}>{r.lead.bear.length}</b><span className="muted">adelantados en contra</span></div>
           <div><b style={{ color: "var(--flat)" }}>{r.lead.neutral.length}</b><span className="muted">sin voto</span></div>
@@ -420,18 +420,18 @@ export function RadarView({ r }: { r: Reading }) {
           </div>
         </div>
         <p className="muted" style={{ fontSize: 13 }}>Ninguna fórmula es una orden automática: dicen hacia dónde hay tesis y cuánta confirmación tiene. Cómo entrar: anticipada (gira la macro, tamaño pequeño) y confirmada (acompañan la rotación y el precio). Cada tesis lleva escrito el dato que la invalida.</p>
-        <h3 style={{ fontSize: 17, marginTop: 8 }}>Fase del ciclo (M03)</h3>
+        <h3 style={{ fontSize: 17, marginTop: 8 }}>Fase del ciclo</h3>
         <div className="h-row" data-balance="200">{([[1, "Expansión temprana", "bajo 100 y subiendo", "cíclicos, small caps, emergentes"], [2, "Expansión madura", "sobre 100 y subiendo", "acciones y materias primas"], [3, "Contracción temprana", "sobre 100 y gira a la baja", "defensivos, bonos de calidad, oro; vender rebotes"], [4, "Contracción profunda", "bajo 100 y cayendo", "efectivo, Tesoro, oro; liquidez para el suelo"]] as const).map(([n, name, cli, fav]) =>
           <div key={n} className={`h-panel ${r.phase.n === n ? "alert" : ""}`} style={r.phase.n === n ? { borderColor: "var(--amber)" } : { opacity: 0.6 }}><p style={{ fontSize: 14 }}><b>{n}. {name}</b>{r.phase.n === n && <span className="h-pill warn" style={{ marginLeft: 6 }}>Hoy</span>}</p><p className="muted" style={{ fontSize: 13 }}>CLI {cli} · {fav}</p></div>)}</div>
         <p className="muted" style={{ fontSize: 13 }}>Tip de Gregory: la bolsa suele hacer techo entre 3 y 12 meses después del techo del CLI. Por eso la fase 3 es la zona de venta; en la fase 4 ya es tarde y toca liquidez para el siguiente suelo. El cuadrante mira la dirección del CLI y la inflación; la fase añade el nivel frente a 100.</p>
-        <h3 style={{ fontSize: 17, marginTop: 8 }}>Los adelantados, uno a uno (M04)</h3>
+        <h3 style={{ fontSize: 17, marginTop: 8 }}>Los adelantados, uno a uno</h3>
         <LeadPanel r={r} />
         <div className="h-panel"><h3 style={{ fontSize: 15 }}>Qué cambiaría la lectura</h3>
           <p><span className="h-pill bear">Hacia bajista confirmada</span></p>
           <ul className="h-plain">
-            <li><b>Regla del −10 (M17):</b> los dos ratios cíclicos pierden a la vez un 10 % frente a consumo básico en 5 semanas: financiero (XLF/XLP) y lujo (XLY/XLP). Hoy: {r.cards.p4.find(c => c.id === "roc5")?.now} · {r.cards.p4.find(c => c.id === "roc5")?.prev.split(" · ")[0]}.</li>
-            <li><b>Curva de bonos:</b> el 10 años menos el 2 años llega a 0 (alerta estructural, M07).</li>
-            <li><b>CLI del G7:</b> un segundo mes sin crecer y cayendo (vota en contra, M03).</li>
+            <li><b>Regla del −10:</b> los dos ratios cíclicos pierden a la vez un 10 % frente a consumo básico en 5 semanas: financiero (XLF/XLP) y lujo (XLY/XLP). Hoy: {r.cards.p4.find(c => c.id === "roc5")?.now} · {r.cards.p4.find(c => c.id === "roc5")?.prev.split(" · ")[0]}.</li>
+            <li><b>Curva de bonos:</b> el 10 años menos el 2 años llega a 0 (alerta estructural).</li>
+            <li><b>CLI del G7:</b> un segundo mes sin crecer y cayendo (vota en contra).</li>
             <li><b>Subsidios por desempleo:</b> la media de 4 semanas sube 3 semanas seguidas.</li>
             <li><b>La cuerda se rompe:</b> más de 100 empresas del S&amp;P marcan mínimo de 1 año en una semana.</li>
           </ul>
@@ -441,7 +441,7 @@ export function RadarView({ r }: { r: Reading }) {
             <li><b>Inflación:</b> el IPC cruza por debajo de su media de 10 meses.</li>
             <li><b>Bono a 2 años</b> gira a la baja (el mercado deja de esperar subidas de tipos).</li>
             <li><b>Impulso de amplitud:</b> el % de acciones sobre su media de 50 pasa de cerca de 20 a 90.</li>
-            <li><b>Lujo frente a consumo básico (XLY/XLP)</b> vuelve a cotizar por encima de sus dos medias, EMA 50 y EMA 200 (M15).</li>
+            <li><b>Lujo frente a consumo básico (XLY/XLP)</b> vuelve a cotizar por encima de sus dos medias, EMA 50 y EMA 200.</li>
           </ul></div>
       </Stop>
 

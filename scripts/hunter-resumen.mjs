@@ -35,11 +35,11 @@ out.push("", "HOY EN TRES FRASES", ...r.sentences.map((x, i) => `${i + 1}. ${x}`
 const gapTxt = w => w.hit ? "✓" : w.gap === null ? "—" : w.unit === "pp" ? `${Math.abs(w.gap).toFixed(2).replace(".", ",")} pp` : `${Math.abs(w.gap).toFixed(1).replace(".", ",")} %`;
 out.push("LO QUE ESTÁ A PUNTO DE CAMBIAR (gatillos de compra)", ...r.watch.map(w => `${gapTxt(w).padStart(7)}  ${w.label} · ${w.role} — ${w.text}`), "");
 out.push(`Veredicto: ${r.verdict.label}${r.verdict.sub ? ` (${r.verdict.sub})` : ""}`);
-out.push(`Adelantados (M04): ${r.lead.bear.length} en contra · ${r.lead.bull.length} a favor · precio: ${r.lead.priceNote}`);
+out.push(`Adelantados: ${r.lead.bear.length} en contra · ${r.lead.bull.length} a favor · precio: ${r.lead.priceNote}`);
 if (r.lead.bear.length) out.push(`  En contra: ${r.lead.bear.map(v => v.label).join(", ")}`);
 if (r.lead.bull.length) out.push(`  A favor: ${r.lead.bull.map(v => v.label).join(", ")}`);
 if (r.lead.against) out.push(`>> ${r.lead.against}`);
-out.push(`Fase del ciclo (M03): ${r.phase.n} de 4 · ${r.phase.name} · CLI G7 ${r.phase.level.toFixed(2)}, ${r.phase.state}`);
+out.push(`Fase del ciclo: ${r.phase.n} de 4 · ${r.phase.name} · CLI G7 ${r.phase.level.toFixed(2)}, ${r.phase.state}`);
 for (const g of r.lead.gauges) out.push(`Termómetro ${g.title}: ${g.now} · ${g.state} — ${g.text}`);
 if (r.lead.fedNext) out.push(`Próxima Fed (${day(r.lead.fedNext.date)}): ${r.lead.fedNext.text}.`);
 out.push(`Régimen: ${r.regime.name}${r.regime.toward ? `, desplazándose hacia ${r.regime.toward}` : ""}`);
