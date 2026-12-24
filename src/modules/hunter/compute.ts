@@ -76,6 +76,10 @@ export type RotationDay = { d: string; xlp: number; xlpCh: number; xly: number; 
 export type Rotation = { days: RotationDay[]; xlp5: number; xly5: number; ratio5: number; streak: number; ratioVsE20: number; alert: { tone: CardTone; title: string; text: string };
   /** Lujo y financiero frente a básico, base 100 hace 60 sesiones, y su distancia a la regla del −10 (ROC 5 semanal, M17). */
   pair: { d: string[]; xly: number[]; xlf: number[]; xly60: number; xlf60: number; xly5: number; xlf5: number; roc5: { xly: number; xlf: number }; reading: string; tone: CardTone } };
+/** Adelantado (M01): cómo está, hacia dónde va, si vota, cuándo salió y qué anticipa. */
+export type Leader = { id: string; label: string; now: string; trend: "up" | "down" | "flat"; trendText: string; good: boolean | null; vote: "bull" | "bear" | null; last: string; next: string; anticipates: string; source: string };
+/** Antes del dato: qué esperar de la próxima publicación, con su acierto medido en datos pasados. */
+export type Preview = { id: string; title: string; when: string; lean: CardTone; headline: string; detail: string[]; accuracy: string };
 /** Gatillo del método: qué tiene que pasar para dar compra y lo lejos que está hoy. */
 export type Trigger = { id: string; label: string; role: string; now: string; target: string; gap: number | null; unit: "%" | "pp" | ""; hit: boolean; fresh: boolean; text: string; source: string };
 
@@ -105,6 +109,10 @@ export type Reading = {
   phase: Phase;
   /** Lo que está a punto de cambiar: gatillos de compra del método, con su distancia. */
   watch: Trigger[];
+  /** Panel de adelantados, en el orden del M01. */
+  leaders: Leader[];
+  /** Antes del dato: estimaciones de las próximas publicaciones. */
+  previews: Preview[];
   /** Capitulación (posible rebote): índice estirado bajo su EMA 50 y señales de venta forzada. Informativo, no vota. */
   capitulation: { active: boolean; stretch: number; signals: string[]; text: string };
   sentences: string[];
@@ -586,6 +594,90 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     { id: "w-cli", label: "El CLI del G7 vuelve a subir", role: "voto a favor (puede decidir el veredicto)", now: fmt(last(g7)?.value, 2), target: "subida en el mes", gap: null, unit: "", hit: g7s > 0, fresh: g7s > 0 && g7prev <= 0, source: "M03 · M20",
       text: g7s > 0 ? "Sube: el CLI vota a favor." : `${g7s === 0 ? "Plano" : "Cae"} en el último dato.${cliWhen0 ? ` Próximo: ${cliWhen0}.` : ""}` },
   ];
+  // ── Panel de adelantados (M01 · M02 · M04): lo primero que hay que mirar ──
+  const sideOf = (id: string) => lead.sides[id]?.side ?? null;
+  const tr = (d: number, eps: number): "up" | "down" | "flat" => d > eps ? "up" : d < -eps ? "down" : "flat";
+  const claims4 = claims[claims.length - 5]?.value ?? NaN, permitPrev = (permit[permit.length - 2]?.value ?? NaN);
+  const g7dl = delta(g7, 1) ?? 0;
+  const leaders: Leader[] = [
+    { id: "clig7", label: "CLI del G7 · el líder", now: fmt(last(g7)?.value, 2), trend: tr(g7dl, 0.01), trendText: `${fmt(g7dl, 3, { sign: true })} en el mes`, good: g7dl > 0.01 ? true : g7dl < -0.01 ? false : null, vote: sideOf("clig7"), last: month(last(g7)?.period), next: agendaWhen(/CLI/) ?? "mensual", anticipates: "El ciclo global en 6–9 meses", source: "M03 · M20" },
+    { id: "claims", label: "Subsidios por desempleo (4 sem.)", now: fmt(clNow, 0), trend: tr(clNow - claims4, 1000), trendText: `${fmt(clNow - claims4, 0, { sign: true })} en 4 semanas`, good: clNow < claims4, vote: sideOf("claims"), last: day(last(claims)?.period), next: agendaWhen(/Subsidios/) ?? "cada jueves", anticipates: "El empleo: suben antes de que se destruya", source: "M01 · M02" },
+    { id: "permit", label: "Permisos de construcción", now: `${fmt((last(permit)?.value ?? NaN) / 1000, 3)} M`, trend: tr(last(permit)!.value - permitPrev, 1), trendText: `${fmt(permitM, 1, { sign: true, unit: " %" })} en el mes · ${fmt(permitYoY, 1, { sign: true, unit: " %" })} en el año`, good: (permitM ?? 0) > 0, vote: sideOf("permit"), last: month(last(permit)?.period), next: agendaWhen(/Permisos/) ?? "mensual", anticipates: "La construcción y el PIB de los próximos trimestres", source: "M01" },
+    { id: "curve", label: "Curva 10 años − 2 años", now: fmt(curveNow, 2, { sign: true }), trend: tr(curveNow - curve3, 0.03), trendText: `${curveNow < curve3 ? "se aplana" : "se empina"} (hace 3 meses ${fmt(curve3, 2, { sign: true })})`, good: curveNow > curve3, vote: sideOf("curve"), last: day(last(curve)?.period), next: "diario", anticipates: "Frenazo o recesión si llega a 0 o se invierte", source: "M05" },
+    { id: "y2", label: "Bono a 2 años frente a la Fed", now: `${fmt(gap * 100, 0, { sign: true })} pb`, trend: tr(y2d3 ?? 0, 0.05), trendText: `2 años ${fmt(y2Now, 2, { unit: " %" })}, ${fmt((y2d3 ?? 0) * 100, 0, { sign: true })} pb en 3 meses`, good: (y2d3 ?? 0) < 0, vote: sideOf("y2"), last: day(last(y2)?.period), next: "diario", anticipates: gap > 0.25 ? `La Fed: descuenta unas ${Math.max(1, Math.round(gap / 0.25))} subidas` : gap < -0.25 ? "La Fed: descuenta bajadas" : "La Fed: sin cambios", source: "M07 · M13" },
+    { id: "capgoods", label: "Pedidos de bienes de capital", now: fmt(capNow, 1, { sign: true, unit: " %" }), trend: tr(capNow - (last(capY, 2)?.value ?? capNow), 0.5), trendText: `en el año (antes ${fmt(last(capY, 2)?.value, 1, { sign: true, unit: " %" })})`, good: capNow >= (last(capY, 2)?.value ?? capNow), vote: sideOf("capgoods"), last: month(last(capY)?.period), next: "mensual", anticipates: "La inversión de las empresas", source: "M01 · M02" },
+    { id: "m1", label: "M1 real (6 meses)", now: fmt(m1s, 1, { sign: true, unit: " %" }), trend: tr((m1s ?? 0) - (m1sPrev ?? 0), 0.1), trendText: `antes ${fmt(m1sPrev, 1, { sign: true, unit: " %" })}`, good: (m1s ?? 0) >= (m1sPrev ?? 0), vote: sideOf("m1"), last: month(last(m1)?.period), next: "mensual", anticipates: "La liquidez: bajo 0 es la alerta", source: "M02" },
+    { id: "retail", label: "Ventas minoristas reales", now: fmt(retailY, 1, { sign: true, unit: " %" }), trend: tr(retail3, 0.1), trendText: `${fmt(retail3, 1, { sign: true, unit: " %" })} en 3 meses`, good: retail3 > 0, vote: sideOf("retail"), last: month(last(retailR)?.period), next: "mensual", anticipates: "El consumo (dos tercios del PIB)", source: "M02 · M04" },
+    { id: "roc12", label: "XLY/XLP · lujo frente a básico", now: fmt(rNow, 3), trend: tr(rotation.ratio5, 0.5), trendText: `${fmt(rotation.ratio5, 1, { sign: true, unit: " %" })} en 5 sesiones · ${fmt(roc12Now, 1, { sign: true, unit: " %" })} en 12 meses`, good: rotation.ratio5 > 0, vote: sideOf("roc12"), last: day(asOf), next: "diario", anticipates: "Hacia dónde va el dinero, antes que la economía", source: "M12 · M16" },
+  ];
+
+  // ── Antes del dato: estimaciones medidas con datos pasados (si no aciertan, no se muestran como estimación) ──
+  const previews: Preview[] = [];
+  {
+    // IPC: el cambio de la inflación anual depende de si el mes nuevo sube más o menos que el que sale de la cuenta.
+    const nsa = toMonthly(F("CPIAUCNS")), mom = new Map(nsa.slice(1).map((p, i) => [p.period.slice(0, 7), p.value / nsa[i].value - 1]));
+    const oilD = close("CL=F"), oilM = new Map<string, number>();
+    { const acc = new Map<string, number[]>(); for (const q of oilD) { const k = q.period.slice(0, 7); acc.set(k, [...(acc.get(k) ?? []), q.value]); } for (const [k, v] of acc) oilM.set(k, v.reduce((a, b) => a + b, 0) / v.length); }
+    const ym = (y: number, m: number) => `${y + Math.floor((m - 1) / 12)}-${String(((m - 1) % 12 + 12) % 12 + 1).padStart(2, "0")}`;
+    const shift = (k: string, n: number) => ym(Number(k.slice(0, 4)), Number(k.slice(5, 7)) + n);
+    const oilChg = (k: string) => { const a = oilM.get(k), b = oilM.get(shift(k, -1)); return a && b ? a / b - 1 : null; };
+    const hat = (k: string) => { const same = [...mom].filter(([m]) => m.slice(5) === k.slice(5) && m < k).map(([, v]) => v); if (!same.length) return null; const o = oilChg(k); return same.reduce((a, b) => a + b, 0) / same.length + 0.02 * (o ?? 0); };
+    let hit = 0, n = 0;
+    for (const [k, v] of mom) { const drop = mom.get(shift(k, -12)), h = hat(k); if (drop === undefined || h === null || oilChg(k) === null) continue; n++; if ((h < drop) === (v < drop)) hit++; }
+    const lastK = last(nsa)?.period.slice(0, 7);
+    if (lastK) {
+      const nextK = shift(lastK, 1), drop = mom.get(shift(nextK, -12)), h = hat(nextK);
+      if (drop !== undefined && h !== null) {
+        const crossTh = (1 + cpiEma / 100) * (1 + drop) / (1 + cpiNow / 100) - 1;
+        const mes = new Date(`${nextK}-15T00:00:00Z`).toLocaleDateString("es-ES", { month: "long", timeZone: "UTC" });
+        const falls = h < drop, crosses = !cpiAbove || h < crossTh, oc = oilChg(nextK);
+        previews.push({ id: "pv-cpi", title: `IPC de ${mes}`, when: agendaWhen(/^IPC/) ?? `a mediados de ${new Date(`${shift(nextK, 1)}-15T00:00:00Z`).toLocaleDateString("es-ES", { month: "long", timeZone: "UTC" })}`, lean: crosses ? "bull" : falls ? "warn" : "bear",
+          headline: `${falls ? "Lo más probable: la inflación anual baja" : "Lo más probable: la inflación anual sube"}${cpiAbove ? (crosses ? " y cruza su EMA 10: sería la señal de compra del M20" : ", pero no le alcanza para cruzar su EMA 10") : ""}.`,
+          detail: [
+            `Para que la anual baje, el IPC de ${mes} tiene que subir menos de ${fmt(drop * 100, 2, { sign: true, unit: " %" })} en el mes (lo que subió hace un año, que sale de la cuenta).`,
+            ...(cpiAbove ? [`Para cruzar su EMA 10 (${fmt(cpiEma, 2, { unit: " %" })}): menos de ${fmt(crossTh * 100, 2, { sign: true, unit: " %" })} en el mes.`] : []),
+            `Estimación: ${fmt(h * 100, 2, { sign: true, unit: " %" })} en el mes (lo habitual en ${mes} y el petróleo del mes, ${fmt((oc ?? 0) * 100, 1, { sign: true, unit: " %" })}).`,
+          ],
+          accuracy: n ? `Acertó si la anual sube o baja ${hit} de ${n} meses medidos` : "Sin historial suficiente" });
+      }
+    }
+  }
+  {
+    // CLI del G7: muy suave; dos estimaciones con su acierto (repetir el mes anterior y su aceleración).
+    const cls = (x: number) => x > 0.01 ? "sube" : x < -0.01 ? "cae" : "plano";
+    const dd = g7.slice(1).map((p, i) => p.value - g7[i].value);
+    let hP = 0, hA = 0, n = 0;
+    for (let i = 2; i < dd.length; i++) { n++; if (cls(dd[i - 1]) === cls(dd[i])) hP++; if (cls(2 * dd[i - 1] - dd[i - 2]) === cls(dd[i])) hA++; }
+    if (dd.length >= 3) {
+      const a = cls(dd[dd.length - 1]), b = cls(2 * dd[dd.length - 1] - dd[dd.length - 2]);
+      const both = a === b ? a : `${a} o ${b}`;
+      previews.push({ id: "pv-cli", title: "CLI del G7 (el líder)", when: agendaWhen(/CLI/) ?? "hacia el día 10", lean: both.includes("cae") ? "bear" : both === "sube" ? "bull" : "warn",
+        headline: `Lo más probable: ${both}.${both.includes("cae") && sideOf("clig7") === null && g7s <= 0 ? " Si cae, sería el segundo mes sin crecer: el CLI votaría en contra y el veredicto pasaría a sesgo bajista." : ""}`,
+        detail: [`Repetir lo del último mes (${fmt(dd[dd.length - 1], 3, { sign: true })}) da «${a}».`, `Seguir su aceleración (viene frenando: ${dd.slice(-3).map(x => fmt(x, 3, { sign: true })).join(" → ")}) da «${b}».`],
+        accuracy: `Medido en ${n} meses: repetir acierta ${hP}, la aceleración ${hA}` });
+    }
+  }
+  {
+    // Empleo: los subsidios no anticipan bien la cifra; se muestran como contexto, sin estimación.
+    const nfpItem = agendaWhen(/Empleo/);
+    const cl4 = claims.slice(-4).reduce((a, p) => a + p.value, 0) / Math.min(4, claims.length), cl16 = claims.slice(-16, -4).reduce((a, p) => a + p.value, 0) / Math.max(1, Math.min(12, claims.length - 4));
+    previews.push({ id: "pv-nfp", title: "Empleo (nóminas)", when: nfpItem ?? "primer viernes del mes", lean: "flat",
+      headline: `Contexto: los subsidios de las últimas 4 semanas (${fmt(cl4, 0)}) están ${cl4 < cl16 ? "por debajo" : "por encima"} de los 3 meses anteriores (${fmt(cl16, 0)}).`,
+      detail: ["Los subsidios solos no anticipan bien la cifra de empleo: medido en 2023–2026, acertaron aproximadamente 1 de cada 2 meses. Por eso no damos estimación."],
+      accuracy: "Sin estimación: no supera el azar" });
+  }
+  {
+    // PIB del trimestre: consumo e inversión de los meses ya publicados frente al trimestre anterior.
+    const qOf = (p: string) => `${p.slice(0, 4)}-T${Math.floor((Number(p.slice(5, 7)) - 1) / 3) + 1}`;
+    const avgQ = (pts: Point[], q: string) => { const v = pts.filter(p => qOf(p.period) === q).map(p => p.value); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; };
+    const lastQ = qOf(last(retailR)?.period ?? asOf), prevQ = (() => { const y = Number(lastQ.slice(0, 4)), t = Number(lastQ.slice(-1)); return t === 1 ? `${y - 1}-T4` : `${y}-T${t - 1}`; })();
+    const cons = (avgQ(retailR, lastQ) / avgQ(retailR, prevQ) - 1) * 100, capQ = (avgQ(toMonthly(F("NEWORDER")), lastQ) / avgQ(toMonthly(F("NEWORDER")), prevQ) - 1) * 100;
+    if (Number.isFinite(cons)) previews.push({ id: "pv-gdp", title: `PIB del ${lastQ.slice(-1)}.º trimestre`, when: agendaWhen(/PIB/) ?? "a finales del mes siguiente al trimestre", lean: cons > 0.3 && capQ > 0 ? "bull" : cons < 0 ? "bear" : "warn",
+      headline: `Pista: consumo real ${fmt(cons, 1, { sign: true, unit: " %" })} e inversión (pedidos) ${fmt(capQ, 1, { sign: true, unit: " %" })} frente al trimestre anterior, con los meses ya publicados.`,
+      detail: [`El trimestre anterior el PIB creció ${fmt(last(F("A191RL1Q225SBEA"))?.value, 1, { sign: true, unit: " %" })} anualizado.`, cons > 0.3 && capQ > 0 ? "Consumo e inversión siguen creciendo: apunta a otro PIB sólido." : cons < 0 ? "El consumo real cae: apunta a un PIB más débil." : "Consumo casi plano: apunta a un PIB más moderado."],
+      accuracy: "Pista, sin acierto medido: hay pocos trimestres para probarla" });
+  }
+
   // Capitulación (como el 15-dic): Nasdaq o S&P ≥3 % bajo su EMA 50 y 2 o más señales de venta forzada.
   const spxToE50 = sNow / s50 - 1, stretch = Math.min(toE50, spxToE50);
   const capSignals = [
@@ -646,7 +738,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   return {
     asOf, fetchedAt: raw.fetchedAt, live, fedRate: fedNow, ticker,
     regime: { name, toward, body, x: cur.x, y: cur.y, trail, next: { name: nextName, condition: NEXT[name][0], now: NEXT[name][1] }, shifts, pending, events },
-    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, watch, capitulation, sentences: threeSentences(),
+    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, watch, leaders, previews, capitulation, sentences: threeSentences(),
     fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, lagging, sectors, rotation, breadth,
     agenda, answers, takes,
   };

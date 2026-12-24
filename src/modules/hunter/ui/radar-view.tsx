@@ -45,6 +45,35 @@ function nextPoint(r: Reading) {
   return `El punto de ${mes} llegará con el CLI${cli ? ` (${cli.toLowerCase()})` : ""} y el IPC de ${mes}${cpi ? ` (${cpi.toLowerCase()})` : " (a mediados del mes siguiente)"}.`;
 }
 
+/** Adelantados (M01): lo primero que hay que mirar, en una tabla. Coincidentes y atrasados, debajo, solo confirman. */
+function LeadersPanel({ r }: { r: Reading }) {
+  const arrow = { up: "↑", down: "↓", flat: "→" } as const;
+  const vote = (v: "bull" | "bear" | null) => v === "bull" ? <span className="h-pill bull">a favor</span> : v === "bear" ? <span className="h-pill bear">en contra</span> : <span className="h-pill flat">no vota</span>;
+  return <div className="h-leaders" id="adelantados">
+    <span className="lbl">Indicadores adelantados · se mueven antes que la economía (M01)</span>
+    <ul>{r.leaders.map(l => <li key={l.id}>
+      <div className="h-lhead"><b>{l.label}</b>{vote(l.vote)}</div>
+      <div className="h-lval"><span className="mono big">{l.now}</span> <span className={`mono h-ltr ${l.good === true ? "up" : l.good === false ? "dn" : ""}`}>{arrow[l.trend]} {l.trendText}</span></div>
+      <small className="muted">Anticipa: {l.anticipates} · dato de {l.last} · próximo: {l.next.split(" · ").slice(0, 2).join(" · ")} · {l.source}</small>
+    </li>)}</ul>
+    <p className="muted" style={{ fontSize: 13, margin: 0 }}>Confirman después · <b>coincidentes</b>: {r.coincident.map(c => `${c.label} ${c.value}`).join(" · ")}{r.cards.p3c.map(c => ` · ${c.title.split(" · ")[0]} ${c.now}`).join("")}. Verifican al final · <b>atrasados</b>: {r.lagging.map(c => `${c.label} ${c.value}`).join(" · ")}.</p>
+  </div>;
+}
+
+/** Antes del dato: qué esperar de las próximas publicaciones, con el acierto medido. */
+function PreviewPanel({ r }: { r: Reading }) {
+  if (!r.previews.length) return null;
+  return <div className="h-previews" id="antes-del-dato">
+    <span className="lbl">Antes del dato · qué esperar de lo próximo</span>
+    <div className="h-prow">{r.previews.map(p => <div key={p.id} className={`h-panel h-preview ${p.lean}`}>
+      <p style={{ fontSize: 14 }}><b>{p.title}</b> <small className="muted">· {p.when.split(" · ").slice(0, 2).join(" · ")}</small></p>
+      <p style={{ fontSize: 14.5 }}>{p.headline}</p>
+      <ul>{p.detail.map(d => <li key={d}>{d}</li>)}</ul>
+      <small className="muted mono">{p.accuracy}</small>
+    </div>)}</div>
+  </div>;
+}
+
 /** Lo que está a punto de cambiar: los gatillos de compra del método, con su distancia de hoy. */
 function WatchPanel({ r }: { r: Reading }) {
   const fresh = r.watch.filter(w => w.fresh);
@@ -246,6 +275,8 @@ export function RadarView({ r }: { r: Reading }) {
           </div>
           </div>
         </div>
+        <LeadersPanel r={r} />
+        <PreviewPanel r={r} />
         <WatchPanel r={r} />
         <div className="h-answer"><span className="lbl">Hoy en tres frases</span>{r.sentences.map((s, i) => <p key={i}>{i + 1}. {s}</p>)}</div>
         <Evolution r={r} />
