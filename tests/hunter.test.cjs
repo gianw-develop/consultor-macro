@@ -278,3 +278,15 @@ test('step 4 is daily: XLY, XLP and XLF/XLP cards, a 5-session rotation alert, a
   assert.equal(d8.rotation.alert.tone, 'bear');
   assert.ok(r.sectors.every(s => Number.isFinite(s.d1) && Number.isFinite(s.w1)));
 });
+
+test('agenda: una publicación cuya hora ya pasó deja paso a la siguiente', () => {
+  const { buildAgenda } = require('../.foundation-test-build/modules/hunter/agenda.js');
+  const ctx = { clNow: 200000, clUp: 0, cpiNow: 3, cpiEma: 3, cpiMax12: 3, pceNow: 3, pceEma: 3, gap: 0, michNow: 50, permitYoY: 0 };
+  const rel = { pce: ['2026-12-23', '2027-01-29'] };
+  const before = buildAgenda(rel, ctx, '2026-12-23', 20, Date.parse('2026-12-23T12:00:00Z')).find(a => a.title.startsWith('PCE'));
+  const after = buildAgenda(rel, ctx, '2026-12-23', 20, Date.parse('2026-12-23T14:00:00Z')).find(a => a.title.startsWith('PCE'));
+  assert.equal(before.date, '2026-12-23'); // 08:30 NY = 13:30 UTC: aún no ha salido
+  assert.equal(after.date, '2027-01-29'); // ya salió: la siguiente
+  const thu = buildAgenda({}, ctx, '2026-12-24', 20, Date.parse('2026-12-24T14:00:00Z')).find(a => a.title.startsWith('Subsidios'));
+  assert.equal(thu.date, '2026-12-31'); // sin calendario: el jueves siguiente
+});

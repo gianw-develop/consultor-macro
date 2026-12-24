@@ -52,10 +52,15 @@ const offsetMin = (tz: string, at: Date) => {
   return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
 };
 
+/** Instante (UTC) de una publicación: fecha y hora de Nueva York. */
+export function releaseInstant(date: string, hh: number, mm: number): Date {
+  const guess = new Date(`${date}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00Z`);
+  return new Date(guess.getTime() - offsetMin("America/New_York", guess) * 60_000);
+}
+
 /** "Jueves 10 dic · 14:30 (Madrid)" a partir de una fecha y una hora de Nueva York. */
 export function madridWhen(date: string, hh: number, mm: number): string {
-  const guess = new Date(`${date}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00Z`);
-  const utc = new Date(guess.getTime() - offsetMin("America/New_York", guess) * 60_000);
+  const utc = releaseInstant(date, hh, mm);
   const day = utc.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "short", timeZone: "Europe/Madrid" }).replace(",", "").replace(".", "");
   const time = utc.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" });
   return `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${time} (Madrid)`;
@@ -71,9 +76,10 @@ export function ruleDates(today: string): Releases {
   const thu = new Date(t); thu.setUTCDate(t.getUTCDate() + ((4 - t.getUTCDay() + 7) % 7));
   // Primer viernes; si cae en Año Nuevo, el BLS lo pasa al viernes siguiente.
   const firstFriday = (y: number, m: number) => { const d = new Date(Date.UTC(y, m, 1, 12)); d.setUTCDate(1 + ((5 - d.getUTCDay() + 7) % 7)); if (d.getUTCMonth() === 0 && d.getUTCDate() === 1) d.setUTCDate(8); return d; };
-  let ff = firstFriday(t.getUTCFullYear(), t.getUTCMonth());
-  if (iso(ff) < today) ff = firstFriday(t.getUTCFullYear(), t.getUTCMonth() + 1);
-  return { claims: [iso(thu)], nfp: [iso(ff)] };
+  const ff = firstFriday(t.getUTCFullYear(), t.getUTCMonth()), ff2 = firstFriday(t.getUTCFullYear(), t.getUTCMonth() + 1);
+  const thu2 = new Date(thu); thu2.setUTCDate(thu.getUTCDate() + 7);
+  // También la siguiente: si la de hoy ya salió, la agenda pasa a esa.
+  return { claims: [iso(thu), iso(thu2)], nfp: [iso(ff), iso(ff2)].filter(d => d >= today) };
 }
 
 /** Fecha aproximada de la OCDE (hacia el día 10 de cada mes). */
@@ -85,9 +91,11 @@ function approxDates(today: string, cliLast?: string) {
   return { cli: iso(cli) };
 }
 
-export function buildAgenda(releases: Releases | undefined, c: AgendaCtx, today: string, max = 8): AgendaItem[] {
+export function buildAgenda(releases: Releases | undefined, c: AgendaCtx, today: string, max = 8, now = Date.now()): AgendaItem[] {
   const rules = ruleDates(today);
-  const next = (k: string) => [...(releases?.[k] ?? []), ...(rules[k] ?? []), ...(k === "fomc" ? FOMC_FALLBACK : [])].filter(d => d >= today).sort()[0];
+  // Solo lo que aún no ha salido: una publicación de hoy cuya hora ya pasó deja paso a la siguiente.
+  const pending = (k: string, d: string) => d > today || (d === today && releaseInstant(d, HOUR[k][0], HOUR[k][1]).getTime() > now);
+  const next = (k: string) => [...(releases?.[k] ?? []), ...(rules[k] ?? []), ...(k === "fomc" ? FOMC_FALLBACK : [])].filter(d => d >= today && pending(k, d)).sort()[0];
   const inflHigh = c.cpiNow > c.cpiEma;
   const priced = c.gap > 0.25 ? "más subidas de tipos" : c.gap < -0.25 ? "bajadas de tipos" : "tipos sin cambios";
   const items: AgendaItem[] = [];

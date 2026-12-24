@@ -302,7 +302,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   // ── Frases ──────────────────────────────────────────────────
   const fedLine = gap > 0.25 ? "el mercado espera más subidas de tipos" : gap < -0.25 ? "el mercado espera bajadas de tipos" : "el mercado no espera grandes cambios de la Fed";
 
-  const agenda = buildAgenda(raw.releases, { clNow, clUp, cpiNow, cpiEma, cpiMax12, pceNow, pceEma, gap, michNow, permitYoY, cliLast: last(g7)?.period }, today);
+  const agenda = buildAgenda(raw.releases, { clNow, clUp, cpiNow, cpiEma, cpiMax12, pceNow, pceEma, gap, michNow, permitYoY, cliLast: last(g7)?.period }, today, 8, Date.parse(raw.fetchedAt));
 
   // ── Tarjetas ────────────────────────────────────────────────
   const sp = (p: Point[], c: string): Spark => ({ v: values(p), c });
