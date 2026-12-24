@@ -78,6 +78,8 @@ export type Rotation = { days: RotationDay[]; xlp5: number; xly5: number; ratio5
   pair: { d: string[]; xly: number[]; xlf: number[]; xly60: number; xlf60: number; xly5: number; xlf5: number; roc5: { xly: number; xlf: number }; reading: string; tone: CardTone } };
 /** Adelantado: cómo está, hacia dónde va, si vota, cuándo salió y qué anticipa. */
 export type Leader = { id: string; label: string; now: string; trend: "up" | "down" | "flat"; trendText: string; good: boolean | null; vote: "bull" | "bear" | null; alert: boolean; state: string; prev: string; last: string; next: string; anticipates: string; source: string };
+/** Laboratorio: indicador en prueba (no vota), con su regla, lo que dio en el pasado y su estado de hoy. */
+export type LabItem = { id: string; label: string; now: string; prev: string; alert: boolean; good: boolean | null; state: string; rule: string; history: string };
 /** Antes del dato: qué esperar de la próxima publicación, con su acierto medido en datos pasados. */
 export type Preview = { id: string; title: string; when: string; lean: CardTone; headline: string; detail: string[]; accuracy: string };
 /** Gatillo del método: qué tiene que pasar para dar compra y lo lejos que está hoy. */
@@ -113,6 +115,8 @@ export type Reading = {
   leaders: Leader[];
   /** Antes del dato: estimaciones de las próximas publicaciones. */
   previews: Preview[];
+  /** Laboratorio: adelantados nuevos en prueba, sin voto. */
+  lab: LabItem[];
   /** Capitulación (posible rebote): índice estirado bajo su EMA 50 y señales de venta forzada. Informativo, no vota. */
   capitulation: { active: boolean; stretch: number; signals: string[]; text: string };
   sentences: string[];
@@ -642,17 +646,34 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       state: `${rotation.ratio5 > 0.5 ? `Esta semana el dinero vuelve al lujo (${fmt(rotation.ratio5, 1, { sign: true, unit: " %" })}): bueno` : rotation.ratio5 < -0.5 ? `Esta semana el dinero se refugia (${fmt(rotation.ratio5, 1, { sign: true, unit: " %" })}): malo` : "Esta semana sin rotación clara"}. En 12 meses ${fmt(roc12Now, 1, { sign: true, unit: " %" })}${roc12Now < 0 ? ": por eso vota en contra" : ""}`,
       prev: `${pdy(xlyxlp)} · anterior ${per(xlyxlp, 2, q => fmt(q.value, 3), true)}`, last: day(asOf), next: "diario", anticipates: "Hacia dónde va el dinero, antes que la economía", source: "M12 · M16" },
   ];
-  // En prueba (sin voto): probados desde los años 80 con 4 recesiones. Se vigilan junto a los 9 antes de dejarlos votar.
+  // ── Laboratorio: adelantados nuevos en prueba (sin voto). Probados desde los años 80 con 4 recesiones (docs/laboratorio-adelantados.md).
+  const lab: LabItem[] = [];
+  const NORMAL = "normal: 15 %";
   const baa = F("BAA10Y"), baaNow = last(baa)?.value ?? NaN, baa6 = baa[baa.length - 127]?.value ?? NaN, baaD = baaNow - baa6;
-  if (baa.length > 130) leaders.push({ id: "baa", label: "Diferencial de crédito (BAA) · en prueba", now: fmt(baaNow, 2, { unit: " pp" }), trend: tr(baaD, 0.05), trendText: "", good: baaD > 0.35 ? false : baaD < 0 ? true : null, vote: null, alert: false,
-    state: baaD > 0.35 ? `Se ensancha ${fmt(baaD, 2, { sign: true })} en 6 meses: malo, el crédito se tensa` : baaD > 0 ? `Sube un poco (${fmt(baaD, 2, { sign: true })} en 6 meses): vigilar` : `Estable o se estrecha (${fmt(baaD, 2, { sign: true })} en 6 meses): bueno, el crédito fluye`,
-    prev: `${pdy(baa)} · anterior ${per(baa, 2, q => fmt(q.value, 2, { unit: " pp" }), true)} · alerta si sube más de +0,35 en 6 meses`, last: day(last(baa)?.period), next: "diario",
-    anticipates: "Avisó antes de las 4 recesiones desde 1990 (5 a 15 meses); en alerta, el SPX cayó >10 % en 6 meses el 24 % de las veces (normal 15 %)", source: "laboratorio" });
+  if (baa.length > 130) lab.push({ id: "baa", label: "Diferencial de crédito (BAA)", now: fmt(baaNow, 2, { unit: " pp" }), prev: `${pdy(baa)} · anterior ${per(baa, 2, q => fmt(q.value, 2, { unit: " pp" }), true)}`,
+    alert: baaD > 0.35, good: baaD > 0.35 ? false : baaD < 0 ? true : null,
+    state: baaD > 0.35 ? `En alerta: se ensancha ${fmt(baaD, 2, { sign: true })} en 6 meses, el crédito se tensa` : baaD > 0 ? `Sube un poco (${fmt(baaD, 2, { sign: true })} en 6 meses): vigilar` : `Estable o se estrecha (${fmt(baaD, 2, { sign: true })} en 6 meses): el crédito fluye`,
+    rule: "Alerta si sube más de +0,35 en 6 meses", history: `Avisó antes de las 4 recesiones desde 1990 (5 a 15 meses) · en alerta, el SPX cayó >10 % en 6 meses el 24 % de las veces (${NORMAL}) · 7 falsas alarmas` });
   const tmp = toMonthly(F("TEMPHELPS")), tmpY = yoyMonthly(tmp), tmpNow = last(tmpY)?.value ?? NaN;
-  if (tmpY.length) leaders.push({ id: "temp", label: "Empleo temporal · en prueba", now: fmt(tmpNow, 1, { sign: true, unit: " %" }), trend: tr(tmpNow - (last(tmpY, 2)?.value ?? tmpNow), 0.2), trendText: "", good: tmpNow < 0 ? false : tmpNow >= (last(tmpY, 2)?.value ?? tmpNow) ? true : null, vote: null, alert: false,
-    state: tmpNow < 0 ? "Cae en el año: malo, las empresas recortan lo primero que se corta" : tmpNow < (last(tmpY, 2)?.value ?? tmpNow) ? "Crece en el año, pero menos: vigilar" : "Crece en el año: bueno",
-    prev: `dato de ${pm(tmp)} · anterior ${per(tmpY, 2, q => fmt(q.value, 1, { sign: true, unit: " %" }))} · alerta si cae en el año`, last: month(last(tmp)?.period), next: agendaWhen(/Empleo/) ?? "con el empleo",
-    anticipates: "Avisó antes de 2001, 2008 y 2020 (3 a 13 meses); en alerta, el SPX cayó >10 % en 6 meses el 25 % de las veces (normal 15 %)", source: "laboratorio" });
+  if (tmpY.length) lab.push({ id: "temp", label: "Empleo temporal", now: fmt(tmpNow, 1, { sign: true, unit: " %" }), prev: `dato de ${pm(tmp)} · anterior ${per(tmpY, 2, q => fmt(q.value, 1, { sign: true, unit: " %" }))}`,
+    alert: tmpNow < 0, good: tmpNow < 0 ? false : tmpNow >= (last(tmpY, 2)?.value ?? tmpNow) ? true : null,
+    state: tmpNow < 0 ? "En alerta: cae en el año, las empresas recortan lo primero que se corta" : tmpNow < (last(tmpY, 2)?.value ?? tmpNow) ? "Crece en el año, pero menos: vigilar" : "Crece en el año",
+    rule: "Alerta si cae en el año", history: `Avisó antes de 2001, 2008 y 2020 (3 a 13 meses) · en alerta, el SPX cayó >10 % en 6 meses el 25 % de las veces (${NORMAL}) · 7 falsas alarmas` });
+  const c3m = F("T10Y3M"), c3Now = last(c3m)?.value ?? NaN;
+  if (c3m.length) lab.push({ id: "t10y3m", label: "Curva 10 años − 3 meses", now: fmt(c3Now, 2, { sign: true }), prev: `${pdy(c3m)} · anterior ${per(c3m, 2, q => fmt(q.value, 2, { sign: true }), true)}`,
+    alert: c3Now <= 0, good: c3Now <= 0 ? false : c3Now > (c3m[c3m.length - 64]?.value ?? c3Now) ? true : null,
+    state: c3Now <= 0 ? "En alerta: invertida, aviso de recesión a 9–17 meses" : c3Now < (c3m[c3m.length - 64]?.value ?? c3Now) ? `Sin invertir, pero se aplana (hace 3 meses ${fmt(c3m[c3m.length - 64]?.value, 2, { sign: true })}): vigilar` : `Sin invertir y se empina (hace 3 meses ${fmt(c3m[c3m.length - 64]?.value, 2, { sign: true })})`,
+    rule: "Alerta si llega a 0 o menos", history: "La mejor anticipando recesiones: avisó antes de las 4 desde 1990 (9 a 17 meses) con solo 2 falsas alarmas · no sirve para el momento de la caída del SPX (14 %, normal 15 %)" });
+  const nfci = F("NFCI"), nfNow = last(nfci)?.value ?? NaN, nf6 = nfci[nfci.length - 27]?.value ?? NaN, nfD = nfNow - nf6;
+  if (nfci.length > 27) lab.push({ id: "nfci", label: "Condiciones financieras (NFCI, Fed de Chicago)", now: fmt(nfNow, 2, { sign: true }), prev: `semana del ${pdy(nfci)} · anterior ${per(nfci, 2, q => fmt(q.value, 2, { sign: true }), true)}`,
+    alert: nfD > 0.25, good: nfD > 0.25 ? false : nfD < 0 ? true : null,
+    state: nfD > 0.25 ? `En alerta: se endurecen ${fmt(nfD, 2, { sign: true })} en 6 meses` : nfD > 0 ? `Se endurecen un poco (${fmt(nfD, 2, { sign: true })} en 6 meses): vigilar` : `Se relajan (${fmt(nfD, 2, { sign: true })} en 6 meses): el dinero fluye`,
+    rule: "Alerta si sube más de +0,25 en 6 meses (más alto = más tensión)", history: `En alerta, el SPX cayó >10 % en 6 meses el 35 % de las veces (${NORMAL}) · avisó antes de 1990, 2001 y 2008 (6 a 19 meses), no en 2020 · 5 falsas alarmas` });
+  const trk = toMonthly(F("HTRUCKSSAAR")), trkY = (() => { const a = trk.slice(-3), b = trk.slice(-15, -12); if (a.length < 3 || b.length < 3) return NaN; return (a.reduce((x, p) => x + p.value, 0) / b.reduce((x, p) => x + p.value, 0) - 1) * 100; })();
+  if (Number.isFinite(trkY)) lab.push({ id: "trucks", label: "Ventas de camiones pesados", now: fmt(trkY, 1, { sign: true, unit: " %" }), prev: `dato de ${pm(trk)} · ${fmt((last(trk)?.value ?? NaN) * 1000, 0)} mil al año (anualizado) · anterior ${fmt((last(trk, 2)?.value ?? NaN) * 1000, 0)} mil (${pm(trk, 2)})`,
+    alert: trkY < -15, good: trkY < -15 ? false : trkY > 0 ? true : null,
+    state: trkY < -15 ? "En alerta: las empresas dejan de invertir en transporte" : trkY < 0 ? "Bajan en el año: vigilar" : "Suben en el año",
+    rule: "Alerta si caen más de un 15 % en el año (media de 3 meses)", history: `En alerta, el SPX cayó >10 % en 6 meses el 31 % de las veces (${NORMAL}) · avisó antes de 1990, 2001 y 2008 (6 a 8 meses), no en 2020 · 6 falsas alarmas` });
 
   // ── Antes del dato: estimaciones medidas con datos pasados (si no aciertan, no se muestran como estimación) ──
   const previews: Preview[] = [];
@@ -789,7 +810,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   return {
     asOf, fetchedAt: raw.fetchedAt, live, fedRate: fedNow, ticker,
     regime: { name, toward, body, x: cur.x, y: cur.y, trail, next: { name: nextName, condition: NEXT[name][0], now: NEXT[name][1] }, shifts, pending, events },
-    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, watch, leaders, previews, capitulation, sentences: threeSentences(),
+    families, verdict: { ...verdict, red, mixed, green, neutral }, lead, phase, watch, leaders, previews, lab, capitulation, sentences: threeSentences(),
     fed: { label: answers.p2.pill, text: fedLine }, cards, formulas, coincident, lagging, sectors, rotation, breadth,
     agenda, answers, takes,
   };

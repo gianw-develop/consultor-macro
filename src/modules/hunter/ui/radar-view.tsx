@@ -63,6 +63,22 @@ function LeadersPanel({ r }: { r: Reading }) {
   </div>;
 }
 
+/** Laboratorio: adelantados nuevos en prueba. No votan: se vigilan junto a los 9 antes de decidir si entran. */
+function LabPanel({ r }: { r: Reading }) {
+  if (!r.lab.length) return null;
+  const pill = (l: Reading["lab"][number]) => l.alert ? <span className="h-pill bear">en alerta</span> : l.good === false || l.good === null ? <span className="h-pill warn">vigilar</span> : <span className="h-pill bull">tranquilo</span>;
+  return <div className="h-leaders h-lab" id="laboratorio">
+    <span className="lbl">Laboratorio · indicadores en prueba (no votan)</span>
+    <p className="muted" style={{ fontSize: 13, margin: 0 }}>Probados con datos desde los años 80 y 4 recesiones. Se vigilan unos meses junto a los adelantados; si confirman, pasan a votar. En alerta ahora: {r.lab.filter(l => l.alert).length} de {r.lab.length}.</p>
+    <ul>{r.lab.map(l => <li key={l.id}>
+      <div className="h-lhead"><b>{l.label}</b>{pill(l)}</div>
+      <div className="h-lval"><span className="mono big">{l.now}</span> <small className="muted mono">{l.prev}</small></div>
+      <p className={`h-lstate ${l.alert ? "dn" : l.good === true ? "up" : "al"}`}>{l.state}</p>
+      <small className="muted">{l.rule}. {l.history}.</small>
+    </li>)}</ul>
+  </div>;
+}
+
 /** Antes del dato: qué esperar de las próximas publicaciones, con el acierto medido. */
 function PreviewPanel({ r }: { r: Reading }) {
   if (!r.previews.length) return null;
@@ -279,6 +295,7 @@ export function RadarView({ r }: { r: Reading }) {
           </div>
         </div>
         <LeadersPanel r={r} />
+        <LabPanel r={r} />
         <PreviewPanel r={r} />
         <WatchPanel r={r} />
         <div className="h-answer"><span className="lbl">Hoy en tres frases</span>{r.sentences.map((s, i) => <p key={i}>{i + 1}. {s}</p>)}</div>

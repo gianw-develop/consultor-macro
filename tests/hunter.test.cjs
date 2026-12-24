@@ -257,9 +257,11 @@ test('M03 cycle phase: CLI G7 above 100 and flat in Nov 2026 = phase 3 (peak for
   assert.match(d3.verdict.sub, /zona de venta|vender rebotes/);
 });
 
+const voters0 = r => [...r.lead.bear, ...r.lead.bull, ...r.lead.neutral].map(v => v.id);
 test('SOX and oil are gauges next to the verdict: shown, but they never vote', () => {
   const r = computeReading(baseline, breadth, false);
-  assert.deepEqual(r.lead.gauges.map(g => g.id), ['rot', 'sox', 'oil']);
+  assert.deepEqual(r.lead.gauges.map(g => g.id), ['rot', 'sox', 'oil', 'cugold']); // cobre/oro: termómetro del laboratorio
+  assert.ok(r.lab.every(l => !voters0(r).includes(l.id))); // el laboratorio nunca vota
   const voters = [...r.lead.bear, ...r.lead.bull, ...r.lead.neutral].map(v => v.id);
   assert.ok(!voters.includes('sox') && !voters.includes('oil'));
   assert.equal(voters.length, 9);

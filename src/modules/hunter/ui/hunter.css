@@ -278,3 +278,5 @@ textarea.h-input{resize:vertical}
 .h-preview{display:grid;gap:6px;border-left:3px solid var(--line)}
 .h-preview.bull{border-left-color:var(--bull)}.h-preview.bear{border-left-color:var(--bear)}.h-preview.warn{border-left-color:var(--warn)}
 .h-preview ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted)}
+
+.h-lab{border-style:dashed}
