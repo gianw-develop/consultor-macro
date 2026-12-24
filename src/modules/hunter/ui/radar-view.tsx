@@ -34,6 +34,17 @@ function InfoCard({ c, votes = false }: { c: Card; votes?: boolean }) {
 const shortDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
 
 /** M04: adelantados uno a uno, a favor y en contra, con la regla de los 3 alineados. */
+const monthLabel = (ym?: string) => ym ? new Date(`${ym}-15T00:00:00Z`).toLocaleDateString("es-ES", { month: "long", year: "numeric", timeZone: "UTC" }) : "—";
+/** Cuándo llega el siguiente punto del reloj: el CLI (OCDE) y el IPC del mes siguiente al último punto. */
+function nextPoint(r: Reading) {
+  const ym = r.regime.trail.at(-1)?.d; if (!ym) return "";
+  const nd = new Date(`${ym}-15T00:00:00Z`); nd.setUTCMonth(nd.getUTCMonth() + 1);
+  const mes = nd.toLocaleDateString("es-ES", { month: "long", timeZone: "UTC" });
+  const when = (re: RegExp) => r.agenda.find(a => re.test(a.title))?.when.split(" · ")[0].replace(/^Hacia el /, "hacia el ");
+  const cli = when(/CLI/), cpi = when(/^IPC/);
+  return `El punto de ${mes} llegará con el CLI${cli ? ` (${cli.toLowerCase()})` : ""} y el IPC de ${mes}${cpi ? ` (${cpi.toLowerCase()})` : " (a mediados del mes siguiente)"}.`;
+}
+
 /** Lo que está a punto de cambiar: los gatillos de compra del método, con su distancia de hoy. */
 function WatchPanel({ r }: { r: Reading }) {
   const fresh = r.watch.filter(w => w.fresh);
@@ -249,7 +260,7 @@ export function RadarView({ r }: { r: Reading }) {
           <h3 style={{ fontSize: 15 }}>Cuadrante de régimen, últimos 12 meses</h3>
           <details className="h-info"><summary aria-label="Qué es el cuadrante de régimen">i</summary><dl className="x">{REGIME_INFO}</dl></details>
           <Quadrant regime={r.regime} />
-          <p className="muted" style={{ fontSize: 13 }}>En el centro, el reloj del ciclo: el punto recorre el carril en sentido contrario a las agujas del reloj (el orden de la M08); si va hacia atrás, retrocede. La aguja marca la fuerza de la señal: corta, régimen poco definido. ● Último dato publicado ({r.regime.trail.at(-1)?.d}): el IPC y el CLI salen con uno o dos meses de retraso. ○ Meses anteriores, más tenues cuanto más antiguos.</p>
+          <p className="muted" style={{ fontSize: 13 }}>En el centro, el reloj del ciclo: el punto recorre el carril en sentido contrario a las agujas del reloj (el orden de la M08); si va hacia atrás, retrocede. La aguja marca la fuerza de la señal: corta, régimen poco definido. ● Último punto: {monthLabel(r.regime.trail.at(-1)?.d)}. El reloj es mensual (M08 · M20): se mueve cuando salen a la vez el CLI del G7 y el IPC de ese mes. {nextPoint(r)} ○ Meses anteriores, más tenues cuanto más antiguos.</p>
         </div>
         <div className="h-regime-side">
           <div className="h-panel"><h3 style={{ fontSize: 15 }}>Siguiente paso del ciclo: {r.regime.next.name}</h3>
