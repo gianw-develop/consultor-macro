@@ -200,12 +200,12 @@ function Evolution({ r }: { r: Reading }) {
     <p className="muted" style={{ fontSize: 14 }}><b>Señales sin cambios ({e.steady.length} de {Object.keys(r.lead.sides).length}):</b> {e.steady.length ? e.steady.join(", ") : "ninguna"}.</p>
     {e.timeline.length > 0 && <details className="h-panel h-timeline"><summary>Línea de evidencia: cambios semana a semana</summary>
       {e.timeline.map(t => <div key={t.date}><span className="when">{shortDate(t.date)}</span><ChangeList list={t.changes} empty="" /></div>)}
-      <p className="muted" style={{ fontSize: 12 }}>Cada semana se reconstruye con los datos que ya se conocían ese día (con su retraso de publicación). La amplitud por empresa (Magníficas 7, Dow) solo existe para hoy.</p>
+      <p className="muted" style={{ fontSize: 12 }}>Cada semana se reconstruye con los datos que ya se conocían ese día (con su retraso de publicación). La amplitud por empresa (Magníficas 7) solo existe para hoy.</p>
     </details>}
   </section>;
 }
 
-/** Barras de puntos del S&P por empresa: la longitud es proporcional a los puntos que resta o suma. */
+/** Barras de puntos del SPX por empresa: la longitud es proporcional a los puntos que resta o suma. */
 function PushBars({ down, up, max }: { down: [string, number, number, number][]; up: [string, number, number, number][]; max: number }) {
   const row = ([s, pts, w, r]: [string, number, number, number], c: string) => <div key={s} className="h-bar" title={`Peso ${fmt(w, 1, { unit: " %" })} · ${fmt(r, 1, { sign: true, unit: " %" })} desde el techo`}>
     <b className="mono">{s}</b><span><i style={{ width: `${Math.max(3, Math.abs(pts) / max * 100)}%`, background: c }} /></span><em className="mono" style={{ color: c }}>{fmt(pts, 0, { sign: true })}</em></div>;
@@ -335,8 +335,8 @@ export function RadarView({ r }: { r: Reading }) {
         <div className="h-cuerda">
           <div>
           {b.weighted ? <article className={`h-card ${b.weighted.since.move < 0 ? "bear" : "bull"}`}>
-            <h3>Quién empuja el S&amp;P 500 (ponderado)</h3>
-            <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{dl([["Qué mide", "Cuántos puntos del S&P aporta cada empresa: su peso en el índice (precio × acciones) por lo que ha subido o bajado. Una empresa grande que cae poco puede restar más que una pequeña que se hunde."], ["Cómo leerlo", "Si la caída la explican tres o cuatro empresas, es un problema de los grandes, no del mercado. Si los puntos negativos se reparten entre muchas, la cuerda se rompe."]])}</dl></details>
+            <h3>Quién empuja el SPX (ponderado)</h3>
+            <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{dl([["Qué mide", "Cuántos puntos del SPX aporta cada empresa: su peso en el índice (precio × acciones) por lo que ha subido o bajado. Una empresa grande que cae poco puede restar más que una pequeña que se hunde."], ["Cómo leerlo", "Si la caída la explican tres o cuatro empresas, es un problema de los grandes, no del mercado. Si los puntos negativos se reparten entre muchas, la cuerda se rompe."]])}</dl></details>
             <div className="h-val"><b>{fmt(b.weighted.since.move, 0, { sign: true })}</b><em>puntos desde el techo del {shortDate(b.weighted.since.from)}</em></div>
             {b.weighted.since.move < 0 && <p className="h-today" style={{ marginTop: 0 }}>Las tres primeras explican el <b>{fmt(b.weighted.since.down.slice(0, 3).reduce((a, x) => a + x[1], 0) / b.weighted.since.move * 100, 0)} %</b> de la caída.</p>}
             <PushBars down={b.weighted.since.down} up={b.weighted.since.up} max={Math.max(1, ...[...b.weighted.since.down, ...b.weighted.since.up].map(x => Math.abs(x[1])))} />
@@ -350,26 +350,14 @@ export function RadarView({ r }: { r: Reading }) {
           </article>
           {b.weighted && <article className={`h-card ${b.weighted.belowW > 50 ? "bear" : b.weighted.belowW > b.weighted.belowN + 5 ? "warn" : "flat"}`}>
             <h3>Por debajo de su media de 50 (ponderado)</h3>
-            <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{dl([["Qué mide", "Qué parte del S&P está por debajo de su media de 50 sesiones: contando empresas y pesando por tamaño."], ["Cómo leerlo", "Si el peso bajo la media es mucho mayor que el número de empresas, los que fallan son los grandes. Si las dos cifras pasan del 50 %, la debilidad es general."]])}</dl></details>
+            <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{dl([["Qué mide", "Qué parte del SPX está por debajo de su media de 50 sesiones: contando empresas y pesando por tamaño."], ["Cómo leerlo", "Si el peso bajo la media es mucho mayor que el número de empresas, los que fallan son los grandes. Si las dos cifras pasan del 50 %, la debilidad es general."]])}</dl></details>
             <div className="h-val"><b>{fmt(b.weighted.belowW, 1, { unit: " %" })}</b><em>del peso del índice · {fmt(b.weighted.belowN, 1, { unit: " %" })} de las empresas</em></div>
             <p className="h-today">Las más grandes por debajo (distancia a su media): {b.weighted.belowTop.map(([s, , d]) => `${s} ${fmt(d, 1, { unit: " %" })}`).join(", ")}.</p>
           </article>}
-          <article className={`h-card ${b.dow.points < 0 ? "bear" : "bull"}`}>
-            <h3>Dow 30: quién explica el movimiento</h3>
-            <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{INFO_DOW}</dl></details>
-            <div className="h-val"><b>{fmt(b.dow.points, 0, { sign: true })}</b><em>puntos desde el {longDate(b.dow.peak)}</em></div>
-            <p className="h-today">{b.dow.top.slice(0, 2).map(([s, v]) => `${s} ${fmt(v, 0, { sign: true })}`).join(" · ")}: {fmt(Math.abs((b.dow.top[0][1] + b.dow.top[1][1]) / b.dow.points * 100), 0)} % del movimiento. La mediana de los 30 valores: {fmt(b.dow.median, 1, { sign: true, unit: " %" })}.</p>
-          </article>
-          <article className={`h-card ${Math.abs(b.qqq - b.qqew) < 2 && b.qqq < 0 ? "bear" : "flat"}`}>
-            <h3>Nasdaq 100: normal frente a equiponderado</h3>
-            <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{INFO_QQ}</dl></details>
-            <div className="h-val"><b>{fmt(b.qqq, 1, { sign: true, unit: " %" })}</b><em>equiponderado {fmt(b.qqew, 1, { sign: true, unit: " %" })}</em></div>
-            <p className="h-today">{Math.abs(b.qqq - b.qqew) < 2 ? "Caen casi igual: el daño es general, no solo de los gigantes." : b.qqq < b.qqew ? "Caen más los gigantes que el resto." : "Aguantan más los gigantes que el resto."}</p>
-          </article>
           </div>
           <div>
           {b.weighted && <article className={`h-card ${b.weighted.top.filter(x => x[3]).length >= 5 ? "warn" : "flat"}`}>
-            <h3>Las 10 que más pesan en el S&amp;P</h3>
+            <h3>Las 10 que más pesan en el SPX</h3>
             <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{dl([["Qué mide", "Las diez empresas más grandes del índice, una por una: su peso, cuánto caen desde su máximo de 1 año, si están bajo su media de 50 sesiones y cuánto les queda para su mínimo de 1 año."], ["Cómo leerlo", "Si una de ellas rompe su mínimo de 1 año, por su peso arrastra el índice aunque el resto suba: es la señal de que la cuerda se puede romper por arriba."]])}</dl></details>
             <div className="h-scroll"><table className="h-heat h-top"><thead><tr><th>Empresa</th><th>Peso</th><th title="Desde su máximo de 1 año">vs máx.</th><th title="Frente a su media de 50 sesiones">M50</th></tr></thead><tbody>
               {b.weighted.top.map(([s, w, fh, below, fl]) => <tr key={s}><td><b className="mono">{s}</b>{fl < 3 && <span className="h-pill bear" style={{ marginLeft: 6, fontSize: 10 }}>{fl < 0.5 ? "en mínimo" : "cerca mín."}</span>}</td><td className="c">{fmt(w, 1, { unit: " %" })}</td><td className="c" style={{ color: fh < -15 ? "var(--bear)" : fh < -5 ? "var(--warn)" : "var(--bull)" }}>{fmt(fh, 1, { unit: " %" })}</td><td className="c" style={{ color: below ? "var(--bear)" : "var(--bull)" }}>{below ? "bajo" : "sobre"}</td></tr>)}
@@ -378,18 +366,18 @@ export function RadarView({ r }: { r: Reading }) {
           </article>}
           {b.breaks && <article className={`h-card ${b.breaks.lows.length > b.breaks.highs.length ? "bear" : "bull"}`}>
             <h3>Quién rompe máximos y mínimos de 1 año</h3>
-            <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{dl([["Qué mide", "Las empresas del S&P 500 que tocaron su precio más alto o más bajo de las últimas 52 semanas en las últimas 5 sesiones. Entre paréntesis, cuánto se han movido en esas 5 sesiones."], ["Cómo leerlo", "Si los máximos son de pocos sectores y los mínimos se extienden, la cuerda se rompe por dentro. «Dow» marca las que también están en el Dow Jones."]])}</dl></details>
+            <details className="h-info"><summary aria-label="Qué mide">i</summary><dl className="x">{dl([["Qué mide", "Las empresas del SPX que tocaron su precio más alto o más bajo de las últimas 52 semanas en las últimas 5 sesiones. Entre paréntesis, cuánto se han movido en esas 5 sesiones."], ["Cómo leerlo", "Si los máximos son de pocos sectores y los mínimos se extienden, la cuerda se rompe por dentro. «Dow» marca las que también están en el Dow Jones."]])}</dl></details>
             <div className="h-val"><b>{b.breaks.highs.length} · {b.breaks.lows.length}</b><em>en máximos · en mínimos (últimas 5 sesiones)</em></div>
-            {b.weighted && <p className="h-today">Las de máximos pesan <b className="mono" style={{ color: "var(--bull)" }}>{fmt(b.weighted.highsW, 1, { unit: " %" })}</b> del S&amp;P; las de mínimos, <b className="mono" style={{ color: "var(--bear)" }}>{fmt(b.weighted.lowsW, 1, { unit: " %" })}</b>.</p>}
+            {b.weighted && <p className="h-today">Las de máximos pesan <b className="mono" style={{ color: "var(--bull)" }}>{fmt(b.weighted.highsW, 1, { unit: " %" })}</b> del SPX; las de mínimos, <b className="mono" style={{ color: "var(--bear)" }}>{fmt(b.weighted.lowsW, 1, { unit: " %" })}</b>.</p>}
             {([["Máximos", b.breaks.highs, "var(--bull)"], ["Mínimos", b.breaks.lows, "var(--bear)"]] as [string, [string, number, boolean, number?][], string][]).map(([t, list, c]) => list.length ? <div key={t} className="h-scroll"><table className="h-heat h-top"><thead><tr><th style={{ color: c }}>{t}</th><th>Peso</th><th title="Variación en las últimas 5 sesiones">5 d</th></tr></thead><tbody>
-              {list.slice(0, 8).map(([sym, ch, dow, w]) => <tr key={sym}><td><b className="mono">{sym}</b>{dow && <span className="h-tag">Dow</span>}</td><td className="c">{w !== undefined ? fmt(w, 2, { unit: " %" }) : "—"}</td><td className="c" style={{ color: ch >= 0 ? "var(--bull)" : "var(--bear)" }}>{fmt(ch, 1, { sign: true, unit: " %" })}</td></tr>)}
+              {list.slice(0, 8).map(([sym, ch, , w]) => <tr key={sym}><td><b className="mono">{sym}</b></td><td className="c">{w !== undefined ? fmt(w, 2, { unit: " %" }) : "—"}</td><td className="c" style={{ color: ch >= 0 ? "var(--bull)" : "var(--bear)" }}>{fmt(ch, 1, { sign: true, unit: " %" })}</td></tr>)}
               {list.length > 8 && <tr><td colSpan={3} className="muted" style={{ fontSize: 12 }}>y {list.length - 8} más, más pequeñas</td></tr>}
             </tbody></table></div> : <p key={t} className="h-today"><b style={{ color: c }}>{t}:</b> ninguna.</p>)}
             <p className="h-today muted" style={{ fontSize: 13 }}>Qué mirar: si en mínimos aparece una empresa grande (más del 2 % de peso), es alarma. Ordenadas por peso.</p>
           </article>}
           </div>
         </div>
-        <p className="muted" style={{ fontSize: 13 }}>Amplitud calculada sobre los componentes del S&amp;P 500 y del Dow al {longDate(b.asOf)}.</p>
+        <p className="muted" style={{ fontSize: 13 }}>Amplitud calculada sobre los componentes del SPX al {longDate(b.asOf)}.</p>
       </Stop>
 
       <Stop id="p6" n={6} eyebrow="Precio y miedo" title="¿Qué dice el precio?" answer={r.answers.p6} take={r.takes.p6} next={["p7", "el recuento"]}>
@@ -433,7 +421,7 @@ export function RadarView({ r }: { r: Reading }) {
             <li><b>Curva de bonos:</b> el 10 años menos el 2 años llega a 0 (alerta estructural).</li>
             <li><b>CLI del G7:</b> un segundo mes sin crecer y cayendo (vota en contra).</li>
             <li><b>Subsidios por desempleo:</b> la media de 4 semanas sube 3 semanas seguidas.</li>
-            <li><b>La cuerda se rompe:</b> más de 100 empresas del S&amp;P marcan mínimo de 1 año en una semana.</li>
+            <li><b>La cuerda se rompe:</b> más de 100 empresas del SPX marcan mínimo de 1 año en una semana.</li>
           </ul>
           <p><span className="h-pill bull">Hacia alcista</span></p>
           <ul className="h-plain">
@@ -450,7 +438,7 @@ export function RadarView({ r }: { r: Reading }) {
         <div style={{ display: "grid", gap: 10 }}>{r.agenda.map(a => <div key={a.title} className="h-ev"><span className="when">{a.when}</span><h3 style={{ fontSize: 16 }}>{a.title}</h3><ul>{a.ifs.map(t => <li key={t}>{t}</li>)}</ul></div>)}</div>
       </Stop>
 
-      <p className="h-foot">Datos: FRED (Reserva Federal de St. Louis), OCDE, Yahoo Finance y cálculo propio sobre los componentes del S&amp;P 500 y del Dow. Material educativo; no es asesoramiento financiero.</p>
+      <p className="h-foot">Datos: FRED (Reserva Federal de St. Louis), OCDE, Yahoo Finance y cálculo propio sobre los componentes del SPX. Material educativo; no es asesoramiento financiero.</p>
     </div>
     <Balance />
   </main>;
@@ -459,5 +447,3 @@ export function RadarView({ r }: { r: Reading }) {
 const dl = (rows: [string, string][]) => rows.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>);
 const REGIME_INFO = dl(INFO.regime);
 const INFO_HL = dl(INFO.newhl);
-const INFO_DOW = dl(INFO.dow);
-const INFO_QQ = dl(INFO.qq);

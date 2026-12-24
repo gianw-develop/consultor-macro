@@ -54,7 +54,7 @@ export type Formulas = { buy: Step[]; buyFilter: Step; buyBoost: Step[]; sell: S
 export type LeadVote = { id: string; label: string; detail: string; source: string };
 /** M03: fase del ciclo por el nivel del CLI del G7 frente a 100 y su dirección. */
 export type Phase = { n: 1 | 2 | 3 | 4; name: string; level: number; state: string; favors: string; peak: boolean };
-/** Termómetros que no votan: el líder del Nasdaq (SOX) y el petróleo (alivio o presión para la inflación). */
+/** Termómetros que no votan: el líder de los chips (SOX) y el petróleo (alivio o presión para la inflación). */
 export type Gauge = { id: string; title: string; now: string; state: string; tone: CardTone; text: string; /** Aguja: 0 = malo para la bolsa (izquierda), 1 = bueno (derecha). */ pos: number; ends: [string, string] };
 export type Lead = {
   bear: LeadVote[]; bull: LeadVote[];
@@ -225,7 +225,6 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const r3 = (s: string) => change(close(s), 63) ?? 0, defAvg = DEFENSIVE.reduce((a, s) => a + r3(s), 0) / DEFENSIVE.length;
   const herd = CYCLICAL.filter(s => r3(s) > defAvg).length;
   const fromMax = (p: Point[]) => { const m = Math.max(...tail(p, 252).map(x => x.value)); return ((last(p)?.value ?? NaN) / m - 1) * 100; };
-  const dowFM = fromMax(close("^DJI")), ndxFM = fromMax(close("^NDX"));
   // M18: sectores en tendencia alcista (cierre mensual sobre su media de 10 meses); impulso = de ≤2 a >6.
   const secTrend = (k: number) => SECTORS.filter(([sym]) => { const m = monthEnd(close(sym)); const sm = sma(m, 10); const a = m[m.length - 1 - k], b = sm[sm.length - 1 - k]; return a && b && a.value > b.value; }).length;
   const secNow = secTrend(0), secHist = Array.from({ length: 12 }, (_, k) => secTrend(11 - k));
@@ -363,12 +362,10 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       ...dailyCards(),
       { hidden: true, id: "roc5", title: "Regla del −10 (ROC 5 semanal)", now: `Lujo ${fmt(last(rocI)?.value, 1)}`, prev: `Financiero ${fmt(last(rocF)?.value, 1)} · ROC 5 semanas de XLY/XLP y XLF/XLP`, tone: total ? "bear" : partial ? "warn" : "flat", act: "Semanal, al cierre del viernes", today: total ? "Los dos en −10: confirmación total. Cerrar compras." : partial ? `${minI <= -10 ? `XLY tocó ${fmt(minI, 1)}${minIDate ? ` el ${day(minIDate)}` : ""}` : `XLF tocó ${fmt(minF, 1)}`} (alerta parcial). ${minI <= -10 ? `XLF no pasó de ${fmt(minF, 1)}` : `XLY no pasó de ${fmt(minI, 1)}`}: sin confirmación total.` : "Ninguno cerca de −10.", info: INFO.roc5, spark: [sp(tail(rocI, 26), "--warn"), sp(tail(rocF, 26), "--muted")], ref: -10 },
       { hidden: true, id: "roc12", title: "Ciclo del consumo (XLY/XLP, 12 meses)", now: fmt(roc12Now, 1, { sign: true, unit: " %" }), prev: `${pm(roc12)} · antes ${fmt(last(roc12, 2)?.value, 1, { sign: true, unit: " %" })} (${pm(roc12, 2)})`, tone: roc12Now < 0 ? "bear" : "bull", act: "Mensual, al cierre de mes", today: roc12Now < 0 ? "Negativo: el consumo de lujo lleva un año perdiendo frente al consumo básico." : "Positivo: el dinero vuelve al consumo de lujo.", info: INFO.roc12, spark: [sp(tail(roc12, 13), roc12Now < 0 ? "--bear" : "--bull")], ref: 0 },
-      { hidden: true, id: "downdx", title: "Value frente a growth (Dow/Nasdaq)", now: `Dow ${fmt(dowFM, 1, { unit: " %" })}`, prev: `Nasdaq 100 ${fmt(ndxFM, 1, { unit: " %" })} desde máx.`, tone: dowFM > ndxFM + 2 ? "bear" : ndxFM > dowFM + 2 ? "bull" : "flat", act: "Diario", today: dowFM > ndxFM + 2 ? "Lidera el value: el dinero huye de las promesas de crecimiento hacia los negocios que ganan hoy." : ndxFM > dowFM + 2 ? "Lidera el Nasdaq: apetito por crecimiento." : "Sin liderazgo claro.", info: INFO.downdx, spark: [sp(weekly(ratio(close("^DJI"), close("^NDX"))).slice(-52), "--bear")] },
       { hidden: true, id: "secbreadth", title: "Amplitud sectorial (sectores en tendencia)", now: `${secNow} de ${SECTORS.length}`, prev: `hace 3 meses ${secHist[8]} · hace 6 meses ${secHist[5]}`, tone: secImpulse ? "bull" : secNow <= 2 ? "bear" : secNow > 6 ? "bull" : "flat", act: "Mensual, al cierre de mes", today: secImpulse ? "Impulso de amplitud sectorial: de 2 o menos a más de 6 sectores en tendencia." : secNow <= 2 ? "Casi ningún sector en tendencia: zona de la que salen los impulsos." : `${secNow > 6 ? "Participación amplia" : "Participación parcial"}. El impulso llega al pasar de 2 o menos a más de 6.`, info: INFO.secbreadth, spark: [{ v: secHist, c: "--flat" }] },
     ],
     p6: [
-      { id: "spx", title: "SPX (S&P 500) frente a sus EMA 50 y 200", now: fmt(sNow, 0), prev: `EMA 50 ${fmt(s50, 0)} · EMA 200 ${fmt(s200, 0)}`, tone: priceTone, act: "Diario", today: `${spxM.text}, a ${fmt((sNow / spxMax - 1) * 100, 1, { unit: " %" })} del máximo del ${day(spxMaxDate)}.`, info: INFO.spx, spark: [sp(weekly(spxD).slice(-52), TONE_COLOR[priceTone]), sp(weekly(ema(spxD, 50)).slice(-52), "--muted"), sp(weekly(ema(spxD, 200)).slice(-52), "--warn")] },
-      ...([["ndx", "Nasdaq 100", "^NDX"], ["dji", "Dow Jones", "^DJI"]] as [string, string, string][]).map(([id, title, sym]): Card => { const s = close(sym), v = last(s)?.value ?? NaN, e50 = last(ema(s, 50))?.value ?? NaN, e200 = last(ema(s, 200))?.value ?? NaN, mm = medias(v, e50, e200), t: CardTone = mm.tone; return { id, title: `${title} frente a sus EMA 50 y 200`, now: fmt(v, 0), prev: `EMA 50 ${fmt(e50, 0)} · EMA 200 ${fmt(e200, 0)}`, tone: t, act: "Diario", today: `${mm.text}, a ${fmt(fromMax(s), 1, { unit: " %" })} de su máximo de 1 año.`, info: INFO.spx, spark: [sp(weekly(s).slice(-52), TONE_COLOR[t]), sp(weekly(ema(s, 50)).slice(-52), "--muted"), sp(weekly(ema(s, 200)).slice(-52), "--warn")] }; }),
+      { id: "spx", title: "SPX frente a sus EMA 50 y 200", now: fmt(sNow, 0), prev: `EMA 50 ${fmt(s50, 0)} · EMA 200 ${fmt(s200, 0)}`, tone: priceTone, act: "Diario", today: `${spxM.text}, a ${fmt((sNow / spxMax - 1) * 100, 1, { unit: " %" })} del máximo del ${day(spxMaxDate)}.`, info: INFO.spx, spark: [sp(weekly(spxD).slice(-52), TONE_COLOR[priceTone]), sp(weekly(ema(spxD, 50)).slice(-52), "--muted"), sp(weekly(ema(spxD, 200)).slice(-52), "--warn")] },
       { id: "sox", title: "SOX · el líder (semiconductores)", now: fmt(soxNow, 0), prev: "nivel clave 10.500", tone: soxNow < 10500 ? "bear" : "bull", act: "Diario", today: `${fmt(fromMax(sox), 0, { unit: " %" })} desde su máximo y ${soxNow < 10500 ? "por debajo" : "por encima"} de 10.500, el nivel que separa manía de mercado bajista.`, info: INFO.sox, spark: [sp(weekly(sox).slice(-52), soxNow < 10500 ? "--bear" : "--bull")], ref: 10500 },
       { id: "s5fi", title: "% de acciones sobre su media de 50", now: `${fmt(breadth.pct50, 0)} %`, prev: `mínimo ${fmt(breadth.pct50Min, 0)} % el ${day(breadth.pct50MinDate)}`, tone: breadth.pct50 >= 90 ? "bull" : breadth.pct50 <= 20 ? "bear" : "flat", act: `Diario · cálculo propio al ${day(breadth.asOf)}`, today: impulseRecent ? `Impulso de 20 a 90 el ${day(impulse![1])} (desde ${day(impulse![0])}). Válido solo si la macro da permiso.` : breadth.pct50 >= 90 ? "En 90: si viene de cerca de 20 en pocas semanas, es un impulso." : `Sin impulso de 20 a 90 en el último año${impulse ? ` (el último, el ${day(impulse[1])})` : ""}.`, info: INFO.s5fi, spark: [{ v: breadth.pct50Daily?.v ?? breadth.pct50Weekly, c: "--flat" }], ref: 90 },
       { id: "vix", title: "VIX · el miedo", now: fmt(vixNow, 1), prev: `máximo de 1 mes ${fmt(vixMax, 1)}`, tone: sentTone, act: "Diario", today: vixNow > 30 ? "Miedo alto. Un pico no es un suelo por sí solo." : vixMax > 30 ? "El miedo baja sin haber llegado a capitulación." : "Sin miedo extremo.", info: INFO.vix, spark: [sp(weekly(vix).slice(-26), "--flat")] },
@@ -447,9 +444,9 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       const concentrated = !!w && mv < 0 && heavy / mv >= 0.5 && breadth.ew > 0;
       const wide = !!w && w.belowW > 60;
       return { pill: concentrated ? "Los grandes arrastran el índice" : breadthTone === "bear" ? "El mercado se rompe por dentro" : wide ? `Debilidad amplia: el ${fmt(w!.belowW, 0)} % del peso bajo su media de 50` : breadthTone === "warn" ? "Participación débil" : breadthTone === "bull" ? "Participación sana" : "Participación normal", tone: wide ? "bear" : breadthTone === "bull" ? "bull" : breadthTone,
-        text: w ? `Desde el techo del ${day(breadth.peak)}, el S&P ${fmt(mv, 0, { sign: true })} puntos: ${w.since.down.slice(0, 3).map(x => `${x[0]} ${fmt(x[1], 0, { sign: true })}`).join(", ")}${mv < 0 ? ` (${fmt(heavy / mv * 100, 0)} % de la caída)` : ""}. El S&P equiponderado, donde todas pesan igual, ${fmt(breadth.ew, 1, { sign: true, unit: " %" })}.` : `Desde el techo del ${day(breadth.peak)}, el S&P equiponderado ${fmt(breadth.ew, 1, { sign: true, unit: " %" })}.` };
+        text: w ? `Desde el techo del ${day(breadth.peak)}, el SPX ${fmt(mv, 0, { sign: true })} puntos: ${w.since.down.slice(0, 3).map(x => `${x[0]} ${fmt(x[1], 0, { sign: true })}`).join(", ")}${mv < 0 ? ` (${fmt(heavy / mv * 100, 0)} % de la caída)` : ""}. El SPX equiponderado, donde todas pesan igual, ${fmt(breadth.ew, 1, { sign: true, unit: " %" })}.` : `Desde el techo del ${day(breadth.peak)}, el SPX equiponderado ${fmt(breadth.ew, 1, { sign: true, unit: " %" })}.` };
     })(),
-    p6: { pill: priceTone === "bear" ? ((sWeek ?? 0) > 1 ? "Rebote por debajo de las medias" : "Por debajo de las medias") : priceTone === "warn" ? "Entre medias" : "Sobre sus medias", tone: priceTone, text: `El S&P ${fmt(sWeek, 1, { sign: true, unit: " %" })} esta semana; ${spxM.text.toLowerCase()}.` },
+    p6: { pill: priceTone === "bear" ? ((sWeek ?? 0) > 1 ? "Rebote por debajo de las medias" : "Por debajo de las medias") : priceTone === "warn" ? "Entre medias" : "Sobre sus medias", tone: priceTone, text: `El SPX ${fmt(sWeek, 1, { sign: true, unit: " %" })} esta semana; ${spxM.text.toLowerCase()}.` },
   };
   const takes: Reading["takes"] = {
     p1: name === "Boom inflacionario" ? "En esta fase se puede seguir comprado, pero con cuidado y sin apalancamiento agresivo. Si el punto cruza a la izquierda, hacia Estanflación, toca reducir largos." : name === "Boom desinflacionario" ? "La fase de mayor exposición: es donde se busca la tendencia alcista de meses." : name === "Estanflación" ? "Tomar beneficios y reducir largos." : "Liquidez y esperar el suelo.",
@@ -457,7 +454,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     p3: "Los dos indicadores clave son el CLI del G7 (hacia el día 9-12) y la media de 4 semanas de los subsidios (cada jueves). Si giran los dos, la lectura pasa de «posible» a «probable».",
     p4: `Rotación de la semana — ${rotation.alert.title.replace(/^Alerta: /, "").toLowerCase()}. ${rotation.alert.tone === "bear" ? "El dinero se refugia: vigilar que el índice no supere sus medias." : rotation.alert.tone === "bull" ? "Vuelve el apetito por el riesgo; si la macro no acompaña, suele ser rebote." : rotation.alert.tone === "warn" ? "Se vende de todo: suele pasar cerca de los mínimos; no perseguir la caída." : "Sin señal de rotación esta semana."} La regla del −10 (confirmación del método) se sigue en el paso 7.`,
     p5: "Si la mayoría de las empresas aguanta mientras caen los grandes, es una rotación lenta, como en 2000-2002. Si empiezan a soltar la cuerda (más mínimos, el equiponderado a la baja y la línea de máximos − mínimos bajo su media), se parecería a 2008.",
-    p6: `Primera señal técnica de cambio: que el S&P cierre por encima de su EMA 200 (${fmt(s200, 0)}) y después de su EMA 50 (${fmt(s50, 0)}).`,
+    p6: `Primera señal técnica de cambio: que el SPX cierre por encima de su EMA 200 (${fmt(s200, 0)}) y después de su EMA 50 (${fmt(s50, 0)}).`,
     p7: "",
   };
 
@@ -474,7 +471,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     buyFilter: { id: "b-filter", label: "Filtro: con la inflación subiendo y la Fed restrictiva, el impulso de amplitud se descarta (agosto de 2022)", ok: cpiAbove && cpiRising && (gap > 0 || (y2d3 ?? 0) > 0), detail: `IPC ${cpiRising ? "subiendo" : "bajando"} · 2 años ${fmt(gap * 100, 0, { sign: true })} pb frente a la Fed`, source: "M19" },
     buyBoost: [
       { id: "b-xly", label: "XLY gana a XLP (el dinero vuelve al consumo de lujo)", ok: roc12Now > 0, detail: `ROC 12 meses de XLY/XLP ${fmt(roc12Now, 1, { sign: true, unit: " %" })}`, source: "M20 · M16" },
-      { id: "b-ema50", label: "El S&P recupera su EMA 50 diaria (confirmación tardía)", ok: sNow > s50, detail: `S&P ${fmt(sNow, 0)} · EMA 50 ${fmt(s50, 0)}`, source: "M20" },
+      { id: "b-ema50", label: "El SPX recupera su EMA 50 diaria (confirmación tardía)", ok: sNow > s50, detail: `SPX ${fmt(sNow, 0)} · EMA 50 ${fmt(s50, 0)}`, source: "M20" },
     ],
     sell: [
       { id: "s-cli", label: "El CLI se debilita: deja de crecer o cae (G7 o EE. UU.)", ok: g7s <= 0 || uss < 0, detail: `G7 ${fmt(g7d, 3, { sign: true })} · EE. UU. ${fmt(usd, 3, { sign: true })} en el último mes`, source: "M20 · M03" },
@@ -502,9 +499,9 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   ];
   const strip = (v: typeof votes[number]): LeadVote => ({ id: v.id, label: v.label, detail: v.detail, source: v.source });
   const bearV = votes.filter(v => v.side === "bear").map(strip), bullV = votes.filter(v => v.side === "bull").map(strip), neutralV = votes.filter(v => !v.side).map(strip);
-  const ndxT = toneOf("ndx"), spxT = toneOf("spx");
-  const price: Lead["price"] = ndxT === "bear" || spxT === "bear" ? "bear" : ndxT === "bull" && spxT === "bull" ? "bull" : "flat";
-  const priceNote = price === "bear" ? `${ndxT === "bear" ? "el Nasdaq" : "el S&P"} está bajo sus medias` : price === "bull" ? "los índices están sobre sus medias" : "precio entre medias";
+  const spxT = toneOf("spx");
+  const price: Lead["price"] = spxT === "bear" ? "bear" : spxT === "bull" ? "bull" : "flat";
+  const priceNote = price === "bear" ? "el SPX está bajo sus dos medias" : price === "bull" ? "el SPX está sobre sus dos medias" : "el SPX está entre sus medias";
   // M04: al menos 3 alineados hacia un lado y más que hacia el otro (validado mar–dic 2026 frente a márgenes de 2 y 3).
   const filterOn = formulas.buyFilter.ok;
   // Con el filtro del M20 activo (inflación subiendo y Fed restrictiva) las señales alcistas no cuentan: basta con 3 en contra.
@@ -514,11 +511,12 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   // Divergencia macro-precio: el precio rebota y los adelantados siguen en contra (o al revés).
   // La zona de venta es el rebote que llega a la resistencia (EMA 50) sin que la macro acompañe, como el 3-dic;
   // cerca del mínimo y lejos de la media no se vende (se espera el rebote).
-  const ndxD = Y("^NDX"), ndxNow = last(ndxD)?.value ?? NaN, ndxE50 = last(ema(ndxD, 50))?.value ?? NaN, ndxW = tail(ndxD, 11).map(p => p.value);
+  // El precio se lee solo con el SPX.
+  const ndxD = spxD, ndxNow = last(ndxD)?.value ?? NaN, ndxE50 = last(ema(ndxD, 50))?.value ?? NaN, ndxW = tail(ndxD, 11).map(p => p.value);
   const ndxLow = Math.min(...ndxW), ndxHigh = Math.max(...ndxW), toE50 = ndxNow / ndxE50 - 1;
-  const against = side === "bear" && toE50 < 0 && toE50 >= -0.03 && ndxNow / ndxLow - 1 >= 0.04 ? `Rebote sin macro: el Nasdaq sube ${fmt((ndxNow / ndxLow - 1) * 100, 1)} % desde su mínimo reciente y llega a su EMA 50 (${fmt(ndxE50, 0)}) sin que los adelantados lo acompañen. Zona de venta mientras no cierre por encima.`
-    : side === "bull" && toE50 > 0 && toE50 <= 0.03 && 1 - ndxNow / ndxHigh >= 0.04 ? `Caída sin macro: el Nasdaq cede ${fmt((1 - ndxNow / ndxHigh) * 100, 1)} % desde su máximo reciente hasta su EMA 50 (${fmt(ndxE50, 0)}) y los adelantados siguen a favor. Zona de compra mientras aguante.`
-    : side === "bear" && toE50 < -0.03 ? `El Nasdaq está ${fmt(toE50 * 100, 1)} % por debajo de su EMA 50 (${fmt(ndxE50, 0)}): lejos de la zona de venta. No vender aquí abajo; esperar el rebote hacia la media.`
+  const against = side === "bear" && toE50 < 0 && toE50 >= -0.03 && ndxNow / ndxLow - 1 >= 0.04 ? `Rebote sin macro: el SPX sube ${fmt((ndxNow / ndxLow - 1) * 100, 1)} % desde su mínimo reciente y llega a su EMA 50 (${fmt(ndxE50, 0)}) sin que los adelantados lo acompañen. Zona de venta mientras no cierre por encima.`
+    : side === "bull" && toE50 > 0 && toE50 <= 0.03 && 1 - ndxNow / ndxHigh >= 0.04 ? `Caída sin macro: el SPX cede ${fmt((1 - ndxNow / ndxHigh) * 100, 1)} % desde su máximo reciente hasta su EMA 50 (${fmt(ndxE50, 0)}) y los adelantados siguen a favor. Zona de compra mientras aguante.`
+    : side === "bear" && toE50 < -0.03 ? `El SPX está ${fmt(toE50 * 100, 1)} % por debajo de su EMA 50 (${fmt(ndxE50, 0)}): lejos de la zona de venta. No vender aquí abajo; esperar el rebote hacia la media.`
     : null;
   const nextFomc = [...(raw.releases?.fomc ?? []), ...FOMC_FALLBACK].filter(d => d >= asOf).sort()[0];
   const fedNext = nextFomc ? { date: nextFomc, text: gap > 0.25 ? `el bono a 2 años descuenta subida (unas ${Math.max(1, Math.round(gap / 0.25))} de 25 pb en total)` : gap < -0.25 ? `el bono a 2 años descuenta bajada (unas ${Math.max(1, Math.round(-gap / 0.25))} de 25 pb)` : "el bono a 2 años no descuenta cambios" } : null;
@@ -527,11 +525,11 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const soxE50 = last(ema(sox, 50))?.value ?? NaN;
   const clamp01 = (v: number) => Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5;
   const soxGauge: Omit<Gauge, "pos" | "ends"> = soxPrevLow && soxNow < soxPrevLow.value
-    ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Rompe su mínimo", tone: "bear", text: `Cierra por debajo de su mínimo del ${day(soxPrevLow.period)} (${fmt(soxPrevLow.value, 0)}): el líder sigue cayendo y suele arrastrar al Nasdaq.` }
+    ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Rompe su mínimo", tone: "bear", text: `Cierra por debajo de su mínimo del ${day(soxPrevLow.period)} (${fmt(soxPrevLow.value, 0)}): el líder sigue cayendo y suele arrastrar al mercado.` }
     : soxNow > soxE50
     ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Recupera su media", tone: "bull", text: `Por encima de su media de 50 (${fmt(soxE50, 0)}): el líder respira.` }
     : soxPrevLow && soxNow / soxPrevLow.value - 1 <= 0.06
-    ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Prueba su mínimo", tone: "warn", text: `A ${fmt((soxNow / soxPrevLow.value - 1) * 100, 1)} % de su mínimo del ${day(soxPrevLow.period)} (${fmt(soxPrevLow.value, 0)}). Si aguanta, suele venir un rebote del Nasdaq; si lo rompe, otra bajada.` }
+    ? { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Prueba su mínimo", tone: "warn", text: `A ${fmt((soxNow / soxPrevLow.value - 1) * 100, 1)} % de su mínimo del ${day(soxPrevLow.period)} (${fmt(soxPrevLow.value, 0)}). Si aguanta, suele venir un rebote; si lo rompe, otra bajada.` }
     : { id: "sox", title: "SOX · el líder", now: fmt(soxNow, 0), state: "Bajo su media", tone: "bear", text: `${fmt((soxNow / soxE50 - 1) * 100, 1)} % por debajo de su media de 50 (${fmt(soxE50, 0)}).` };
   const oil = close("CL=F"), oilNow = last(oil)?.value ?? NaN, oilE50 = last(ema(oil, 50))?.value ?? NaN, oil1m = change(oil, 21) ?? 0;
   const oilGauge: Omit<Gauge, "pos" | "ends"> = oilNow < oilE50 && oil1m < 0
@@ -562,7 +560,8 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     if (m20Bear) verdict = { label: "Tendencia bajista confirmada", tone: "bear", sub: "3 señales y −10" };
     else if (side === "bear" && phase.n === 4) verdict = { label: "Sesgo bajista", tone: "bear", sub: "Contracción profunda: tarde para vender; liquidez para el suelo" };
     else if (side === "bear" && phase.n === 3 && price === "bear" && stag) verdict = { label: "Sesgo bajista · alta convicción", tone: "bear", sub: "Fase 3 + Estanflación + adelantados y precio: vender rebotes" };
-    else if (side === "bear") verdict = { label: "Sesgo bajista", tone: "bear", sub: price === "bear" ? (against?.startsWith("Rebote sin macro") ? "Rebote sin macro: zona de venta" : "Adelantados y precio: vender rebotes") : "Adelantados en contra; falta el precio" };
+    // El rebote hasta la EMA 50 sin macro es en sí la zona de venta, esté el SPX bajo una o bajo las dos medias.
+    else if (side === "bear") verdict = { label: "Sesgo bajista", tone: "bear", sub: against?.startsWith("Rebote sin macro") ? "Rebote sin macro: zona de venta" : price === "bear" ? "Adelantados y precio: vender rebotes" : "Adelantados en contra; falta el precio" };
     else if (side === "bull" && phase.n === 1 && price === "bull") verdict = { label: "Sesgo alcista · alta convicción", tone: "bull", sub: "Recuperación (fase 1) + adelantados y precio: comprar cíclicos" };
     else if (side === "bull") verdict = { label: "Sesgo alcista", tone: "bull", sub: price === "bull" ? "Adelantados y precio: comprar retrocesos" : "Adelantados a favor; falta el precio" };
   }
@@ -576,7 +575,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const agendaWhen = (re: RegExp) => { const a = agenda.find(x => re.test(x.title)); return a ? a.when.replace(/ · fecha aproximada$/, "").replace(/^Hacia el /, "hacia el ") : null; };
   const prevOf = (p: Point[], k = 2) => p[p.length - k]?.value ?? NaN;
   const pctTo = (now: number, target: number) => (target / now - 1) * 100;
-  const e50s = ema(spxD, 50), e200s = ema(spxD, 200), ndxE200D = ema(ndxD, 200), ndxE50D = ema(ndxD, 50);
+  const e50s = ema(spxD, 50), e200s = ema(spxD, 200);
   const aboveBoth = (v: number, a: number, b: number) => v > a && v > b;
   const priceTrig = (id: string, name: string, d: Point[], a: Point[], b: Point[]): Trigger => {
     const now = last(d)?.value ?? NaN, m50 = last(a)?.value ?? NaN, m200 = last(b)?.value ?? NaN, top = Math.max(m50, m200);
@@ -591,8 +590,7 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
   const watch: Trigger[] = [
     { id: "w-xlyxlp", label: "XLY/XLP recupera sus dos medias (lujo frente a básico)", role: "señal de compra del método", now: fmt(rNow, 3), target: `EMA 50 ${fmt(r50, 3)} · EMA 200 ${fmt(r200, 3)}`, gap: rGap, unit: "%", hit: rHit, fresh: rFresh, source: "M12 · M15 · M16",
       text: rHit ? `${rFresh ? "En el último cierre recupera" : "Sigue sobre"} sus dos medias: según la mentoría, cuando pasa esto el mercado suele subir con fuerza.` : `${rNow > r50 ? "Ya está sobre la EMA 50; " : rNow > r200 ? "Ya está sobre la EMA 200; " : ""}le falta ${fmt(rGap, 1, { sign: true, unit: " %" })} para recuperar ${rNow > r50 ? "la EMA 200" : rNow > r200 ? "la EMA 50" : "las dos"}.` },
-    priceTrig("w-spx", "El S&P 500", spxD, e50s, e200s),
-    priceTrig("w-ndx", "El Nasdaq 100", ndxD, ndxE50D, ndxE200D),
+    priceTrig("w-spx", "El SPX", spxD, e50s, e200s),
     { id: "w-cpi", label: "La inflación cruza por debajo de su EMA de 10 meses", role: "condición de compra del método", now: fmt(cpiNow, 2, { unit: " %" }), target: `EMA 10 ${fmt(cpiEma, 2, { unit: " %" })}`, gap: cpiHit ? 0 : cpiNow - cpiEma, unit: "pp", hit: cpiHit, fresh: cpiFresh, source: "M20 · M09",
       text: cpiHit ? `${cpiFresh ? "Este mes cruza" : "Está"} por debajo: condición de compra del método cumplida.` : `Le faltan ${fmt(cpiNow - cpiEma, 2)} puntos; ${cpiRising ? "aún sube" : "ya va bajando"}.${cpiWhen ? ` Próximo IPC: ${cpiWhen}.` : ""}` },
     { id: "w-cli", label: "El CLI del G7 vuelve a subir", role: "voto a favor (puede decidir el veredicto)", now: fmt(last(g7)?.value, 2), target: "subida en el mes", gap: null, unit: "", hit: g7s > 0, fresh: g7s > 0 && g7prev <= 0, source: "M03 · M20",
@@ -705,8 +703,8 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       accuracy: "Pista, sin acierto medido: hay pocos trimestres para probarla" });
   }
 
-  // Capitulación (como el 15-dic): Nasdaq o S&P ≥3 % bajo su EMA 50 y 2 o más señales de venta forzada.
-  const spxToE50 = sNow / s50 - 1, stretch = Math.min(toE50, spxToE50);
+  // Capitulación (como el 15-dic): SPX ≥3 % bajo su EMA 50 y 2 o más señales de venta forzada.
+  const stretch = sNow / s50 - 1;
   const capSignals = [
     rotation.alert.title.startsWith("Caen los dos") ? "venta general (XLY y XLP caen juntos)" : "",
     soxGauge.state === "Prueba su mínimo" ? "el SOX prueba su mínimo" : "",
@@ -742,23 +740,23 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     const R = rotation, rot = R.alert.tone === "warn" ? `Se vende de todo (XLY ${fmt(R.xly5, 1, { sign: true, unit: " %" })} y XLP ${fmt(R.xlp5, 1, { sign: true, unit: " %" })} en la semana)`
       : R.alert.tone === "bear" ? `El dinero se refugia en lo defensivo (XLP ${fmt(R.xlp5, 1, { sign: true, unit: " %" })}, XLY ${fmt(R.xly5, 1, { sign: true, unit: " %" })} en la semana)`
       : R.alert.tone === "bull" ? `Vuelve el apetito por el riesgo (XLY ${fmt(R.xly5, 1, { sign: true, unit: " %" })} en la semana)` : "Sin rotación clara entre lujo y básico";
-    const pos = `el Nasdaq está ${fmt(Math.abs(toE50) * 100, 1)} % ${toE50 < 0 ? "por debajo" : "por encima"} de su media de 50`;
+    const pos = `el SPX está ${fmt(Math.abs(toE50) * 100, 1)} % ${toE50 < 0 ? "por debajo" : "por encima"} de su media de 50`;
     const act = lead.against?.startsWith("Rebote") ? "zona de venta" : lead.against?.startsWith("Caída") ? "zona de compra"
       : lead.side === "bear" && toE50 < -0.03 ? "no perseguir la caída; esperar el rebote hacia la media" : lead.side === "bear" ? "vender rebotes" : lead.side === "bull" ? "comprar retrocesos" : "sin sesgo, mejor esperar";
     const soxG = soxGauge.state, oilG = oilGauge.state;
     const soxTxt = soxG === "Prueba su mínimo" ? "el SOX prueba su mínimo: si aguanta, puede venir un rebote" : soxG === "Rompe su mínimo" ? "el SOX rompe su mínimo: el líder sigue cayendo" : soxG === "Recupera su media" ? "el SOX recupera su media: el líder respira" : "el SOX sigue bajo su media";
     const oilTxt = oilG.startsWith("Baja") ? `El petróleo alivia (${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes)` : oilG.startsWith("Sube") ? `El petróleo presiona (${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes)` : "El petróleo no marca dirección";
-    const short: Record<string, string> = { "w-xlyxlp": "XLY/XLP", "w-spx": "el S&P", "w-ndx": "el Nasdaq", "w-cpi": "la inflación", "w-cli": "el CLI del G7" };
+    const short: Record<string, string> = { "w-xlyxlp": "XLY/XLP", "w-spx": "el SPX", "w-cpi": "la inflación", "w-cli": "el CLI del G7" };
     const fresh = watch.filter(w => w.fresh), near = watch.filter(w => !w.hit && w.gap !== null && (w.unit === "%" ? Math.abs(w.gap) <= 3 : Math.abs(w.gap) <= 0.5));
     const gapTxt = (w: Trigger) => w.unit === "pp" ? `${short[w.id]} a ${fmt(Math.abs(w.gap ?? 0), 2)} puntos de cruzar su EMA 10` : w.id === "w-xlyxlp" ? `XLY/XLP a ${fmt(Math.abs(w.gap ?? 0), 1)} % de su EMA 200` : `${short[w.id]} a ${fmt(Math.abs(w.gap ?? 0), 1)} % de sus dos medias`;
-    const done: Record<string, string> = { "w-xlyxlp": "XLY/XLP recupera sus dos medias (señal de compra del método)", "w-spx": "el S&P cierra sobre sus dos medias (confirmación del precio)", "w-ndx": "el Nasdaq cierra sobre sus dos medias (confirmación del precio)", "w-cpi": "la inflación cruza bajo su EMA 10 (condición de compra del método)", "w-cli": "el CLI del G7 vuelve a subir" };
+    const done: Record<string, string> = { "w-xlyxlp": "XLY/XLP recupera sus dos medias (señal de compra del método)", "w-spx": "el SPX cierra sobre sus dos medias (confirmación del precio)", "w-cpi": "la inflación cruza bajo su EMA 10 (condición de compra del método)", "w-cli": "el CLI del G7 vuelve a subir" };
     const watchTxt = fresh.length ? `En el último cierre: ${list(fresh.map(w => done[w.id]))}`
       : near.length ? `Cerca del gatillo de compra: ${list(near.slice(0, 3).map(gapTxt))}` : "Ningún gatillo de compra cerca";
     const f3 = lead.side ? `${rot} y ${pos}: ${act}. ${oilTxt} y ${soxTxt}.` : `${rot} y ${pos}. ${watchTxt}. ${oilTxt} y ${soxTxt}.`;
     return [f1.trim(), f2, f3];
   };
   const tk = (label: string, sym: string, digits: number, unit = "") => { const s = close(sym); return { label, value: `${fmt(last(s)?.value, digits)}${unit}`, change: change(s, 1) }; };
-  const ticker = [tk("SPX", "^GSPC", 0), tk("Nasdaq 100", "^NDX", 0), tk("Dow", "^DJI", 0), tk("VIX", "^VIX", 1),
+  const ticker = [tk("SPX", "^GSPC", 0), tk("VIX", "^VIX", 1),
     { label: "10 años", value: fmt(last(F("DGS10"))?.value, 2, { unit: " %" }), change: null }, { label: "2 años", value: fmt(y2Now, 2, { unit: " %" }), change: null },
     tk("WTI", "CL=F", 1), tk("Oro", "GC=F", 0), tk("Dólar", "DX-Y.NYB", 1)];
 

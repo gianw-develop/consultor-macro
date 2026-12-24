@@ -111,13 +111,13 @@ export function buildAgenda(releases: Releases | undefined, c: AgendaCtx, today:
     "Si sigue cerca de su mínimo del año → el empleo aguanta; sin cambios.",
   ], " · y cada jueves");
   add("nfp", d => `Empleo de ${monthName(d)} (BLS)`, [
-    `Fuerte (más de 150.000)${inflHigh ? " con la inflación sobre su media → más subidas descontadas, el 2 años sube y el Nasdaq sufre." : " → la economía aguanta; bueno para la bolsa si la inflación sigue contenida."}`,
+    `Fuerte (más de 150.000)${inflHigh ? " con la inflación sobre su media → más subidas descontadas, el 2 años sube y la bolsa sufre." : " → la economía aguanta; bueno para la bolsa si la inflación sigue contenida."}`,
     `Débil (menos de 50.000)${inflHigh ? " con la inflación alta → el régimen se acerca a Estanflación: reducir largos." : " → se descuentan bajadas de tipos; vigilar si es el inicio de una recesión."}`,
   ]);
   add("fomc", () => "Decisión de la Fed", [
     `El bono a 2 años está ${fmt(c.gap * 100, 0, { sign: true })} pb frente al tipo de la Fed: el mercado descuenta ${priced}.`,
     "Lo ya descontado mueve poco: importan la sorpresa y el mensaje para los próximos meses.",
-    "Más dura de lo esperado → presión sobre los índices, sobre todo el Nasdaq. Más suave → alivio.",
+    "Más dura de lo esperado → presión sobre la bolsa. Más suave → alivio.",
   ]);
   add("cpi", d => `IPC de ${monthName(d)} (BLS)`, [
     `Por encima de su máximo de 12 meses (${fmt(c.cpiMax12, 2, { unit: " %" })}) y de su media de 10 meses (${fmt(c.cpiEma, 2, { unit: " %" })}) → alarma para cortos de varios meses, si otras familias acompañan.`,

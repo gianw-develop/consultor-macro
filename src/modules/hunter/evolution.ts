@@ -85,7 +85,7 @@ export function diffReadings(before: Reading, now: Reading): Change[] {
   // 3. Filtro de inflación.
   if (before.lead && now.lead && before.lead.filter.on !== now.lead.filter.on) out.push({ kind: "event", label: "Filtro de inflación", from: before.lead.filter.on ? "activo" : "inactivo", to: now.lead.filter.on ? "activo: las señales a favor no cuentan" : "inactivo: cuentan las dos direcciones", effect: now.lead.filter.on ? "bear" : "bull" });
   // 4. Precio frente a sus medias.
-  if (before.lead && now.lead && before.lead.price !== now.lead.price) { const w = (p: string) => p === "bear" ? "bajo sus medias" : p === "bull" ? "sobre sus medias" : "entre medias"; out.push({ kind: "event", label: "Precio (Nasdaq y S&P)", from: w(before.lead.price), to: w(now.lead.price), effect: rank(now.lead.price) > rank(before.lead.price) ? "bull" : "bear" }); }
+  if (before.lead && now.lead && before.lead.price !== now.lead.price) { const w = (p: string) => p === "bear" ? "bajo sus medias" : p === "bull" ? "sobre sus medias" : "entre medias"; out.push({ kind: "event", label: "Precio (SPX)", from: w(before.lead.price), to: w(now.lead.price), effect: rank(now.lead.price) > rank(before.lead.price) ? "bull" : "bear" }); }
   // 5. Fase del ciclo.
   if (before.phase && now.phase && (before.phase.n !== now.phase.n || before.phase.state !== now.phase.state)) out.push({ kind: "event", label: "Fase del ciclo", from: `${before.phase.n} · ${before.phase.state}`, to: `${now.phase.n} · ${now.phase.state}`, effect: now.phase.n === 1 || now.phase.n === 2 && before.phase.n > 2 ? "bull" : "bear" });
   // 6. Decisión de la Fed.

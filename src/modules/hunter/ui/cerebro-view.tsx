@@ -17,7 +17,7 @@ const CARDS: Record<string, (r: Reading) => Card[]> = {
   growth: r => [...r.cards.p3.filter(c => ["clig7", "clig20", "uscli", "claims", "permit", "mich", "capgoods", "m1"].includes(c.id)), ...r.cards.p3c],
   bonds: r => [r.cards.p2.find(c => c.id === "y2")!, ...r.cards.p3.filter(c => c.id === "curve")],
   sectors: r => r.cards.p4,
-  price: r => r.cards.p6.filter(c => ["spx", "ndx", "dji", "sox"].includes(c.id)),
+  price: r => r.cards.p6.filter(c => ["spx", "sox"].includes(c.id)),
   breadth: r => r.cards.p6.filter(c => c.id === "s5fi"),
   sentiment: r => r.cards.p6.filter(c => c.id === "vix"),
 };

@@ -241,7 +241,7 @@ test('M04: on 3 Dec 2026 (Gregory sold US100/US500/US30) the radar must not say 
   assert.ok(r.lead.bear.length >= 3 && (r.lead.filter.on || r.lead.bear.length > r.lead.bull.length));
   assert.ok(r.lead.filter.on); // inflación subiendo con la Fed restrictiva: las señales a favor no cuentan (M20)
   assert.ok(!r.lead.bear.concat(r.lead.bull).some(v => v.id === 'mich' || v.id === 'sox')); // no son adelantados del método
-  assert.equal(r.lead.price, 'bear');
+  assert.notEqual(r.lead.price, 'bull'); // con el SPX: entre o bajo sus medias, nunca sobre ellas
   assert.equal(r.verdict.label, 'Sesgo bajista');
   assert.match(r.verdict.sub, /vender rebotes|zona de venta/);
   assert.ok(r.lead.bear.some(v => v.id === 'y2')); // el 2 años ya descontaba la subida del 9-dic
