@@ -5,7 +5,6 @@ import "server-only";
  * y la descarga sigue en segundo plano para la próxima visita.
  */
 import { unstable_cache } from "next/cache";
-import baseline from "./baseline.json";
 import breadthSnapshot from "./breadth.json";
 import { computeReading, type Breadth, type Raw, type Reading } from "./compute";
 import { FRED_SERIES, YAHOO_SERIES, fetchRaw, mergeRaw } from "./fetch-raw";
@@ -13,13 +12,26 @@ import { evolution } from "./evolution";
 import { gldOunces } from "./risk";
 import { applyLive, livePrices } from "./live-prices";
 
-const BACKUP = baseline as unknown as Raw;
+// La copia de respaldo (~450 KB) se carga al usarla, no al arrancar: Cloudflare limita el tiempo de arranque del worker.
+let backupCache: Raw | null = null;
+const loadBackup = async (): Promise<Raw> => {
+  if (backupCache) return backupCache;
+  // En Cloudflare: el archivo estático privado (lo copia el build). En local o en scripts: el archivo del repositorio.
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const assets = (getCloudflareContext().env as { ASSETS?: { fetch(r: Request): Promise<Response> } }).ASSETS;
+    if (assets) { const res = await assets.fetch(new Request("https://assets.local/annienexus/datos/radar-respaldo.json")); if (res.ok) return backupCache = await res.json() as Raw; }
+  } catch { /* fuera de Cloudflare */ }
+  const { readFile } = await import("node:fs/promises"), { join } = await import("node:path");
+  return backupCache = JSON.parse(await readFile(join(process.cwd(), "src/modules/hunter/baseline.json"), "utf8")) as Raw;
+};
 const BREADTH = breadthSnapshot as unknown as Breadth;
 
 export type Feed = "live" | "partial" | "backup";
 
 // Se guarda lo que haya llegado, serie a serie (lo que falte sale de la copia); solo se descarta si casi nada responde.
 const cachedRaw = unstable_cache(async () => {
+  const BACKUP = await loadBackup();
   const [r, live] = await Promise.all([fetchRaw(new Date(), BACKUP), livePrices()]);
   // Precio del momento (ThetaData vía Weill Terminal) encima del de Yahoo para SPX, NDX, VIX, SPY, QQQ, XLY, XLP y XLF.
   if (live && applyLive(r.raw.yahoo, live)) r.via.push("ThetaData");
@@ -36,6 +48,7 @@ const cachedRaw = unstable_cache(async () => {
 
 export async function getHunterReading(budgetMs = 3000): Promise<{ reading: Reading & { feed: Feed }; pending: Promise<unknown> | null }> {
   const job = cachedRaw();
+  const BACKUP = await loadBackup();
   const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), budgetMs));
   // Lectura + evolución (qué ha cambiado esta semana y en las 8 anteriores).
   const read = (raw: Raw, live: boolean) => { const r = computeReading(raw, BREADTH, live); return { ...r, evolution: evolution(raw, BREADTH, r) }; };
@@ -73,6 +86,7 @@ function lastClosedSession(now = new Date()) {
  */
 export async function getCalculatorRefs(budgetMs = 3000) {
   const job = cachedRaw();
+  const BACKUP = await loadBackup();
   const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), budgetMs));
   let raw: Raw = BACKUP;
   try { raw = mergeRaw((await Promise.race([job, timeout]))?.raw ?? BACKUP, BACKUP); } catch { /* respaldo */ }

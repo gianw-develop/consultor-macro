@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/publish-baseline.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "test:foundation": "tsc -p tsconfig.foundation.json && node --test tests/foundation.test.cjs",

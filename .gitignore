@@ -52,3 +52,6 @@ dev_run.log
 # Cloudflare (OpenNext / wrangler)
 /.open-next/
 /.wrangler/
+
+# Copia del radar generada en el build
+/public/annienexus/datos/
