@@ -212,7 +212,7 @@ textarea.h-input{resize:vertical}
 /* Termómetros: los 3 juntos, tipo velocímetro */
 .h-thermo{display:grid;gap:8px}
 .h-thermo>.lbl{font:500 11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.h-thermo-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.h-thermo-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
 .h-thermo-row .h-panel{gap:6px;align-content:start}
 .h-dial{width:100%;max-width:200px;height:auto;justify-self:center;display:block}
 @media(max-width:600px){.h-thermo-row{grid-template-columns:1fr}.h-dial{max-width:170px}}

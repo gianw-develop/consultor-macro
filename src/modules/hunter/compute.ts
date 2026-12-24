@@ -537,11 +537,18 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     : oilNow > oilE50 && oil1m > 0
     ? { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Sube: presión", tone: "bear", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes y sobre su media de 50 (${fmt(oilE50, 1)} $): aviva la inflación y las subidas de la Fed.` }
     : { id: "oil", title: "Petróleo WTI", now: `${fmt(oilNow, 1)} $`, state: "Sin dirección", tone: "flat", text: `${fmt(oil1m, 1, { sign: true, unit: " %" })} en un mes; media de 50 en ${fmt(oilE50, 1)} $.` };
+  // Cobre frente a oro: apetito industrial frente a refugio. Probado desde 2000: con −10 % en 6 meses, el SPX cayó más de un 10 % en los 6 meses siguientes el 27 % de las veces (normal: 15 %).
+  const cgR = ratio(close("HG=F"), close("GC=F")), cg6 = change(cgR, 126);
+  const cgGauge: Gauge | null = cgR.length > 130 && cg6 !== null ? { id: "cugold", title: "Cobre / oro", now: fmt(cg6, 1, { sign: true, unit: " %" }),
+    state: cg6 < -10 ? "Alerta: se apaga la industria" : cg6 < 0 ? "Baja: más refugio" : "Sube: apetito industrial", tone: cg6 < -10 ? "bear" : cg6 < 0 ? "warn" : "bull",
+    text: `El cobre frente al oro ${fmt(cg6, 1, { sign: true, unit: " %" })} en 6 meses. Bajo −10 % es la alerta: antes de 2008 y 2020 avisó con 14 y 15 meses.`,
+    pos: clamp01((cg6 + 20) / 40), ends: ["refugio", "industria"] } : null;
   const sides = Object.fromEntries(votes.map(v => [v.id, { label: v.label, side: v.side as "bear" | "bull" | null }]));
   const lead: Lead = { bear: bearV, bull: bullV, neutral: neutralV, sides, price, priceNote, side, filter, against, fedNext, gauges: [
     { id: "rot", title: "Rotación XLY/XLP", now: fmt(rotation.ratio5, 1, { sign: true, unit: " %" }), state: rotation.alert.title.replace(/^Alerta: /, ""), tone: rotation.alert.tone, text: rotation.alert.text, pos: clamp01((rotation.ratio5 + 5) / 10), ends: ["refugio", "riesgo"] },
     { ...soxGauge, pos: clamp01(((soxNow / soxE50 - 1) * 100 + 20) / 40), ends: ["débil", "fuerte"] },
     { ...oilGauge, pos: clamp01((15 - oil1m) / 30), ends: ["presión", "alivio"] },
+    ...(cgGauge ? [cgGauge] : []),
   ] };
   // ── M03: fase del ciclo (nivel del CLI del G7 frente a 100 y su dirección) ──
   const g7Now = last(g7)?.value ?? NaN, steps3 = [1, 2, 3].map(k => (g7[g7.length - k]?.value ?? NaN) - (g7[g7.length - k - 1]?.value ?? NaN));
@@ -635,6 +642,17 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       state: `${rotation.ratio5 > 0.5 ? `Esta semana el dinero vuelve al lujo (${fmt(rotation.ratio5, 1, { sign: true, unit: " %" })}): bueno` : rotation.ratio5 < -0.5 ? `Esta semana el dinero se refugia (${fmt(rotation.ratio5, 1, { sign: true, unit: " %" })}): malo` : "Esta semana sin rotación clara"}. En 12 meses ${fmt(roc12Now, 1, { sign: true, unit: " %" })}${roc12Now < 0 ? ": por eso vota en contra" : ""}`,
       prev: `${pdy(xlyxlp)} · anterior ${per(xlyxlp, 2, q => fmt(q.value, 3), true)}`, last: day(asOf), next: "diario", anticipates: "Hacia dónde va el dinero, antes que la economía", source: "M12 · M16" },
   ];
+  // En prueba (sin voto): probados desde los años 80 con 4 recesiones. Se vigilan junto a los 9 antes de dejarlos votar.
+  const baa = F("BAA10Y"), baaNow = last(baa)?.value ?? NaN, baa6 = baa[baa.length - 127]?.value ?? NaN, baaD = baaNow - baa6;
+  if (baa.length > 130) leaders.push({ id: "baa", label: "Diferencial de crédito (BAA) · en prueba", now: fmt(baaNow, 2, { unit: " pp" }), trend: tr(baaD, 0.05), trendText: "", good: baaD > 0.35 ? false : baaD < 0 ? true : null, vote: null, alert: false,
+    state: baaD > 0.35 ? `Se ensancha ${fmt(baaD, 2, { sign: true })} en 6 meses: malo, el crédito se tensa` : baaD > 0 ? `Sube un poco (${fmt(baaD, 2, { sign: true })} en 6 meses): vigilar` : `Estable o se estrecha (${fmt(baaD, 2, { sign: true })} en 6 meses): bueno, el crédito fluye`,
+    prev: `${pdy(baa)} · anterior ${per(baa, 2, q => fmt(q.value, 2, { unit: " pp" }), true)} · alerta si sube más de +0,35 en 6 meses`, last: day(last(baa)?.period), next: "diario",
+    anticipates: "Avisó antes de las 4 recesiones desde 1990 (5 a 15 meses); en alerta, el SPX cayó >10 % en 6 meses el 24 % de las veces (normal 15 %)", source: "laboratorio" });
+  const tmp = toMonthly(F("TEMPHELPS")), tmpY = yoyMonthly(tmp), tmpNow = last(tmpY)?.value ?? NaN;
+  if (tmpY.length) leaders.push({ id: "temp", label: "Empleo temporal · en prueba", now: fmt(tmpNow, 1, { sign: true, unit: " %" }), trend: tr(tmpNow - (last(tmpY, 2)?.value ?? tmpNow), 0.2), trendText: "", good: tmpNow < 0 ? false : tmpNow >= (last(tmpY, 2)?.value ?? tmpNow) ? true : null, vote: null, alert: false,
+    state: tmpNow < 0 ? "Cae en el año: malo, las empresas recortan lo primero que se corta" : tmpNow < (last(tmpY, 2)?.value ?? tmpNow) ? "Crece en el año, pero menos: vigilar" : "Crece en el año: bueno",
+    prev: `dato de ${pm(tmp)} · anterior ${per(tmpY, 2, q => fmt(q.value, 1, { sign: true, unit: " %" }))} · alerta si cae en el año`, last: month(last(tmp)?.period), next: agendaWhen(/Empleo/) ?? "con el empleo",
+    anticipates: "Avisó antes de 2001, 2008 y 2020 (3 a 13 meses); en alerta, el SPX cayó >10 % en 6 meses el 25 % de las veces (normal 15 %)", source: "laboratorio" });
 
   // ── Antes del dato: estimaciones medidas con datos pasados (si no aciertan, no se muestran como estimación) ──
   const previews: Preview[] = [];
@@ -690,6 +708,14 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
       headline: `Contexto: los subsidios de las últimas 4 semanas (${fmt(cl4, 0)}) están ${cl4 < cl16 ? "por debajo" : "por encima"} de los 3 meses anteriores (${fmt(cl16, 0)}).`,
       detail: ["Los subsidios solos no anticipan bien la cifra de empleo: medido en 2023–2026, acertaron aproximadamente 1 de cada 2 meses. Por eso no damos estimación."],
       accuracy: "Sin estimación: no supera el azar" });
+  }
+  {
+    // Crédito bancario (SLOOS, trimestral): contexto; con más del 20 % de bancos endureciendo, más riesgo de caída del SPX.
+    const sl = F("DRTSCILM"), slNow = last(sl)?.value;
+    if (slNow !== undefined) previews.push({ id: "pv-sloos", title: "Crédito bancario (encuesta de la Fed)", when: "cada trimestre", lean: slNow > 20 ? "bear" : slNow > 0 ? "warn" : "bull",
+      headline: `${fmt(slNow, 1)} % neto de bancos endurecen el crédito a empresas (${month(last(sl)?.period)}; antes ${fmt(last(sl, 2)?.value, 1)} %, ${month(last(sl, 2)?.period)}). ${slNow > 20 ? "Por encima de 20: los bancos cierran el grifo." : slNow > 0 ? "Endurecen un poco: sin alarma." : "Lo suavizan: el crédito fluye."}`,
+      detail: ["Probado desde 1990: con más del 20 % endureciendo, el SPX cayó más de un 10 % en los 6 meses siguientes el 35 % de las veces (normal: 15 %). Pero no avisó antes de 2008 ni de 2020."],
+      accuracy: "Contexto: sale cada 3 meses" });
   }
   {
     // PIB del trimestre: consumo e inversión de los meses ya publicados frente al trimestre anterior.

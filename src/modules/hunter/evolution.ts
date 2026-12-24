@@ -10,7 +10,7 @@ import { at, type Point } from "./math";
 const LAG: Record<string, number> = {
   PCEPI: 58, PCEPILFE: 58, CPIAUCNS: 43, CPIAUCSL: 43, CORESTICKM159SFRBATL: 43, PERMIT: 48, UMCSENT: 27,
   NEWORDER: 55, M1REAL: 55, PAYEMS: 36, UNRATE: 36, RSAFS: 45, A191RL1Q225SBEA: 120, IC4WSA: 5,
-  DGS2: 1, DGS10: 1, T10Y2Y: 1, DFEDTARU: 0,
+  DGS2: 1, DGS10: 1, T10Y2Y: 1, DFEDTARU: 0, BAA10Y: 1, TEMPHELPS: 36, DRTSCILM: 45,
 };
 const CLI_LAG = 40;
 const addDays = (date: string, d: number) => new Date(Date.parse(`${date.length === 7 ? `${date}-01` : date}T00:00:00Z`) + d * 864e5).toISOString().slice(0, 10);

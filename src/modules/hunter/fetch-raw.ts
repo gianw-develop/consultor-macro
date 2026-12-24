@@ -3,10 +3,10 @@ import type { Point } from "./math";
 import type { Raw } from "./compute";
 import { FOMC_FALLBACK, RELEASES, parseFomc, type Releases } from "./agenda";
 
-export const FRED_SERIES = ["PCEPI", "PCEPILFE", "CPIAUCNS", "CPIAUCSL", "CORESTICKM159SFRBATL", "DGS2", "DGS10", "DFEDTARU", "T10Y2Y", "IC4WSA", "PERMIT", "UMCSENT", "NEWORDER", "M1REAL", "A191RL1Q225SBEA", "PAYEMS", "UNRATE", "RSAFS"];
+export const FRED_SERIES = ["PCEPI", "PCEPILFE", "CPIAUCNS", "CPIAUCSL", "CORESTICKM159SFRBATL", "DGS2", "DGS10", "DFEDTARU", "T10Y2Y", "IC4WSA", "PERMIT", "UMCSENT", "NEWORDER", "M1REAL", "A191RL1Q225SBEA", "PAYEMS", "UNRATE", "RSAFS", "BAA10Y", "TEMPHELPS", "DRTSCILM"];
 /** Si Yahoo no responde, estos índices salen de FRED (cierre oficial, con un día de retraso). */
 export const FRED_FALLBACK: Record<string, string> = { "^GSPC": "SP500", "^NDX": "NASDAQ100", "^DJI": "DJIA", "^VIX": "VIXCLS", "CL=F": "DCOILWTICO" };
-export const YAHOO_SERIES = ["XLY", "XLP", "XLI", "XLF", "XLK", "XLC", "XLB", "XLE", "XLRE", "XLV", "XLU", "^GSPC", "^NDX", "^DJI", "^SOX", "^VIX", "SPY", "GC=F", "DX-Y.NYB", "CL=F", "QQQ", "DIA", "GLD"];
+export const YAHOO_SERIES = ["XLY", "XLP", "XLI", "XLF", "XLK", "XLC", "XLB", "XLE", "XLRE", "XLV", "XLU", "^GSPC", "^NDX", "^DJI", "^SOX", "^VIX", "SPY", "GC=F", "DX-Y.NYB", "CL=F", "QQQ", "DIA", "GLD", "HG=F"];
 
 // Accept-Language explícito: el servidor de la OCDE responde 500 al "*" que manda fetch por defecto.
 const HEADERS = { "User-Agent": "Mozilla/5.0 (compatible; consultormacro/1.0)", Accept: "text/csv,application/json,*/*", "Accept-Language": "en" };
