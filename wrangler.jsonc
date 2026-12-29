@@ -34,5 +34,7 @@
 		"APP_ORIGIN": "https://consultormacro.com",
 		"ANNIENEXUS_ALLOWED_EMAILS": "giancarlosweill@gmail.com,giancarlosweill@icloud.com"
 	},
+	// 22:25 en Madrid (21:25 UTC en invierno, 20:25 UTC en verano): lanza la actualización nocturna del radar en GitHub.
+	"triggers": { "crons": ["25 20 * * 1-5", "25 21 * * 1-5"] },
 	"observability": { "enabled": true }
 }
