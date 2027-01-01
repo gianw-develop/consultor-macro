@@ -280,3 +280,10 @@ textarea.h-input{resize:vertical}
 .h-preview ul{margin:0;padding-left:18px;font-size:13px;color:var(--muted)}
 
 .h-lab{border-style:dashed}
+
+/* Laboratorio: gráfico con la línea de alerta y barra de distancia */
+.h-labchart{margin:6px 0 2px}
+.h-labchart .h-spark{height:52px}
+.h-labdist{display:grid;gap:6px;margin:6px 0 8px}
+.h-labdist small{font-size:12.5px}
+.h-labdist .dn{color:var(--bear)}

@@ -69,11 +69,19 @@ function LabPanel({ r }: { r: Reading }) {
   const pill = (l: Reading["lab"][number]) => l.alert ? <span className="h-pill bear">en alerta</span> : l.good === false || l.good === null ? <span className="h-pill warn">vigilar</span> : <span className="h-pill bull">tranquilo</span>;
   return <div className="h-leaders h-lab" id="laboratorio">
     <span className="lbl">Laboratorio · indicadores en prueba (no votan)</span>
-    <p className="muted" style={{ fontSize: 13, margin: 0 }}>Probados con datos desde los años 80 y 4 recesiones. Se vigilan unos meses junto a los adelantados; si confirman, pasan a votar. En alerta ahora: {r.lab.filter(l => l.alert).length} de {r.lab.length}.</p>
+    <p className="muted" style={{ fontSize: 13, margin: 0 }}>Probados con datos desde los años 80 y 4 recesiones. Se vigilan unos meses junto a los adelantados; si confirman, pasan a votar. En alerta ahora: {r.lab.filter(l => l.alert).length} de {r.lab.length}. Son lentos a propósito: avisan con meses de antelación. La barra se llena hacia la alerta (vacía = lo más tranquilo de su gráfico).</p>
     <ul>{r.lab.map(l => <li key={l.id}>
       <div className="h-lhead"><b>{l.label}</b>{pill(l)}</div>
       <div className="h-lval"><span className="mono big">{l.now}</span> <small className="muted mono">{l.prev}</small></div>
       <p className={`h-lstate ${l.alert ? "dn" : l.good === true ? "up" : "al"}`}>{l.state}</p>
+      {l.chart && <div className="h-labchart">
+        <Sparkline series={[{ v: l.chart.v, c: l.alert ? "--bear" : l.good === true ? "--bull" : "--warn" }]} refLine={l.chart.threshold} label={l.label} />
+        <small className="muted mono">Desde {l.chart.from} · {l.chart.metric} · discontinua = alerta</small>
+      </div>}
+      {l.dist && <div className="h-labdist">
+        <div className="h-roc-track"><i style={{ width: `${l.dist.fill * 100}%`, background: l.alert ? "var(--bear)" : l.dist.fill >= 0.7 ? "var(--warn)" : "var(--flat)" }} /><b style={{ left: "100%" }} /></div>
+        <small className={`mono ${l.alert ? "dn" : ""}`}>{l.dist.text}</small>
+      </div>}
       <small className="muted">{l.rule}. {l.history}.</small>
     </li>)}</ul>
   </div>;

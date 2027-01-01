@@ -79,7 +79,9 @@ export type Rotation = { days: RotationDay[]; xlp5: number; xly5: number; ratio5
 /** Adelantado: cómo está, hacia dónde va, si vota, cuándo salió y qué anticipa. */
 export type Leader = { id: string; label: string; now: string; trend: "up" | "down" | "flat"; trendText: string; good: boolean | null; vote: "bull" | "bear" | null; alert: boolean; state: string; prev: string; last: string; next: string; anticipates: string; source: string };
 /** Laboratorio: indicador en prueba (no vota), con su regla, lo que dio en el pasado y su estado de hoy. */
-export type LabItem = { id: string; label: string; now: string; prev: string; alert: boolean; good: boolean | null; state: string; rule: string; history: string };
+/** chart: la medida que dispara la alerta (unos 2 años) y su umbral; dist: cuánto le falta (fill 0 = lo más tranquilo del periodo, 1 = alerta). */
+export type LabItem = { id: string; label: string; now: string; prev: string; alert: boolean; good: boolean | null; state: string; rule: string; history: string;
+  chart?: { v: number[]; from: string; threshold: number; metric: string }; dist?: { fill: number; text: string } };
 /** Antes del dato: qué esperar de la próxima publicación, con su acierto medido en datos pasados. */
 export type Preview = { id: string; title: string; when: string; lean: CardTone; headline: string; detail: string[]; accuracy: string };
 /** Gatillo del método: qué tiene que pasar para dar compra y lo lejos que está hoy. */
@@ -693,6 +695,41 @@ export function computeReading(raw: Raw, breadth: Breadth, live: boolean): Readi
     alert: trkY < -15, good: trkY < -15 ? false : trkY > 0 ? true : null,
     state: trkY < -15 ? "En alerta: las empresas dejan de invertir en transporte" : trkY < 0 ? "Bajan en el año: vigilar" : "Suben en el año",
     rule: "Alerta si caen más de un 15 % en el año (media de 3 meses)", history: `En alerta, el SPX cayó >10 % en 6 meses el 31 % de las veces (${NORMAL}) · avisó antes de 1990, 2001 y 2008 (6 a 8 meses), no en 2020 · 6 falsas alarmas` });
+
+  // Gráfico y distancia a la alerta de cada indicador del laboratorio.
+  {
+    const lastN = (pts: Point[], n: number) => pts.slice(-n);
+    const thin = (pts: Point[], step: number) => pts.filter((_, i) => (pts.length - 1 - i) % step === 0);
+    const diffN = (pts: Point[], n: number): Point[] => pts.slice(n).map((p, i) => ({ period: p.period, value: p.value - pts[i].value }));
+    const trkAvgY: Point[] = trk.slice(14).map((p, i) => { const j = i + 14, a = trk.slice(j - 2, j + 1), b = trk.slice(j - 14, j - 11); return { period: p.period, value: (a.reduce((x, q) => x + q.value, 0) / b.reduce((x, q) => x + q.value, 0) - 1) * 100 }; });
+    // [id, serie de la medida (≈2 años), umbral, la alerta salta por encima (true) o por debajo, decimales, unidad, nombre de la medida]
+    // [id, medida a resolución completa (≈2 años), cada cuántos puntos se dibuja, umbral, alerta por encima (true) o por debajo, decimales, unidad, nombre]
+    const specs: [string, Point[], number, number, boolean, number, string, string][] = [
+      ["baa", lastN(diffN(baa, 126), 504), 5, 0.35, true, 2, " pp", "cambio en 6 meses"],
+      ["temp", lastN(tmpY, 24), 1, 0, false, 1, " puntos", "variación en el año, %"],
+      ["t10y3m", lastN(c3m, 504), 5, 0, false, 2, " pp", "nivel"],
+      ["nfci", lastN(diffN(nfci, 26), 104), 1, 0.25, true, 2, "", "cambio en 6 meses"],
+      ["trucks", lastN(trkAvgY, 24), 1, -15, false, 1, " puntos", "media de 3 meses frente a hace un año, %"],
+    ];
+    for (const [id, full, step, thr, above, dec, unit, metric] of specs) {
+      const item = lab.find(l => l.id === id);
+      if (!item || full.length < 6) continue;
+      const all = full.map(p => p.value), now = all[all.length - 1];
+      const lo = Math.min(...all), hi = Math.max(...all), calm = above ? lo : hi;
+      const span = above ? thr - calm : calm - thr;
+      const fill = item.alert ? 1 : span > 0 ? Math.min(1, Math.max(0, (above ? now - calm : calm - now) / span)) : 0;
+      const gap = above ? thr - now : now - thr;
+      // Última racha en alerta, por meses (un mes cuenta si tuvo algún dato en alerta).
+      const months = [...new Set(full.map(p => p.period.slice(0, 7)))];
+      const hitM = new Set(full.filter(p => above ? p.value > thr : p.value <= thr).map(p => p.period.slice(0, 7)));
+      const end = months.map(m => hitM.has(m)).lastIndexOf(true); let start = end;
+      while (start > 0 && hitM.has(months[start - 1])) start--;
+      const m = (i: number) => month(`${months[i]}-01`);
+      const lastAlert = end < 0 ? "sin alertas en este periodo" : end === months.length - 1 && item.alert ? `en alerta desde ${m(start)}` : `última alerta: ${m(start)}${start !== end ? ` – ${m(end)}` : ""}`;
+      item.chart = { v: thin(full, step).map(p => p.value), from: month(full[0].period), threshold: thr, metric: `${metric}: de ${fmt(lo, dec, { sign: true })} a ${fmt(hi, dec, { sign: true })} · ${lastAlert}` };
+      item.dist = { fill, text: item.alert ? "En alerta" : `Le faltan ${fmt(gap, dec)}${unit} para la alerta (${above ? `por encima de ${fmt(thr, dec, { sign: true })}` : `${fmt(thr, thr ? dec : 0)} o menos`})` };
+    }
+  }
 
   // ── Antes del dato: estimaciones medidas con datos pasados (si no aciertan, no se muestran como estimación) ──
   const previews: Preview[] = [];
