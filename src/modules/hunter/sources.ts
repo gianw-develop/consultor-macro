@@ -10,7 +10,6 @@ import { computeReading, type Breadth, type Raw, type Reading } from "./compute"
 import { FRED_SERIES, YAHOO_SERIES, fetchRaw, mergeRaw } from "./fetch-raw";
 import { evolution } from "./evolution";
 import { gldOunces } from "./risk";
-import { applyLive, livePrices } from "./live-prices";
 
 // La copia de respaldo (~450 KB) se carga al usarla, no al arrancar: Cloudflare limita el tiempo de arranque del worker.
 let backupCache: Raw | null = null;
@@ -32,9 +31,9 @@ export type Feed = "live" | "partial" | "backup";
 // Se guarda lo que haya llegado, serie a serie (lo que falte sale de la copia); solo se descarta si casi nada responde.
 const cachedRaw = unstable_cache(async () => {
   const BACKUP = await loadBackup();
-  const [r, live] = await Promise.all([fetchRaw(new Date(), BACKUP), livePrices()]);
-  // Precio del momento (ThetaData vía Weill Terminal) encima del de Yahoo para SPX, NDX, VIX, SPY, QQQ, XLY, XLP y XLF.
-  if (live && applyLive(r.raw.yahoo, live)) r.via.push("ThetaData");
+  // Precios: solo Yahoo (trae también la barra del día durante la sesión). ThetaData (live-prices.ts) queda fuera:
+  // el 1 ene 2027 mandó precios viejos de XLF y QQQ.
+  const r = await fetchRaw(new Date(), BACKUP);
   const prices = r.yahooOk + r.altOk;
   if (r.fredOk + prices < 8) throw new Error(`fuentes insuficientes: FRED ${r.fredOk}/${FRED_SERIES.length}, precios ${prices}/${YAHOO_SERIES.length}`);
   // La copia de la Fed la renueva GitHub en cada publicación (L-V); se da por al día si tiene menos de 4 días (fin de semana incluido).
@@ -44,7 +43,7 @@ const cachedRaw = unstable_cache(async () => {
   const feed: Feed = fredFresh && prices >= YAHOO_SERIES.length * 0.8 && r.cliOk ? "live" : "partial";
   console.info(`[hunter] ${feed}: FRED ${r.fredOk}/${FRED_SERIES.length}, Yahoo ${r.yahooOk}, alternativas ${r.altOk}, OCDE ${r.cliOk ? "sí" : "no"} · ${r.via.join(", ")}`);
   return { raw: r.raw, feed, via: r.via, counts: { fred: `${r.fredOk}/${FRED_SERIES.length}`, yahoo: r.yahooOk, alternativas: r.altOk, ocde: r.cliOk } };
-}, ["hunter-raw-v10"], { revalidate: 15 * 60 });
+}, ["hunter-raw-v11"], { revalidate: 15 * 60 });
 
 export async function getHunterReading(budgetMs = 3000): Promise<{ reading: Reading & { feed: Feed }; pending: Promise<unknown> | null }> {
   const job = cachedRaw();
