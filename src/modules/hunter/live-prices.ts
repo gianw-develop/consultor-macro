@@ -31,16 +31,24 @@ export async function livePrices(budgetMs = 2500): Promise<Record<string, Point>
   } catch { return null; }
 }
 
-/** Pone el precio en vivo como dato de su día: sustituye el de hoy si ya existe o lo añade si es una sesión nueva. */
+/**
+ * Pone el precio en vivo como dato de su día: sustituye el de hoy si ya existe o lo añade si es una sesión nueva.
+ * Controles: (1) solo hay sesión nueva si el SPX la confirma (ni fin de semana ni festivo: con la bolsa cerrada
+ * el SPX repite el último cierre); (2) se descarta un precio que se aleje demasiado del de Yahoo (dato erróneo o viejo).
+ */
 export function applyLive(series: Record<string, Point[]>, live: Record<string, Point>): number {
+  const spx = live["^GSPC"], spxLast = series["^GSPC"]?.at(-1);
+  const newSession = !!spx && !!spxLast && spx.period > spxLast.period
+    && ![0, 6].includes(new Date(`${spx.period}T12:00:00Z`).getUTCDay()) && Math.abs(spx.value - spxLast.value) >= 0.01;
   let n = 0;
   for (const [serie, p] of Object.entries(live)) {
     const s = series[serie];
     if (!s?.length) continue;
     const last = s[s.length - 1];
+    const maxDev = serie === "^VIX" ? 0.25 : 0.025;
+    if (Math.abs(p.value / last.value - 1) > maxDev) { console.warn(`[hunter] precio en vivo descartado: ${serie} ${p.value} (${p.period}) frente a ${last.value} (${last.period})`); continue; }
     if (p.period === last.period) { s[s.length - 1] = p; n++; }
-    // Día nuevo solo si hubo sesión: ni fin de semana ni festivo (con la bolsa cerrada el precio repite el último cierre).
-    else if (p.period > last.period && ![0, 6].includes(new Date(`${p.period}T12:00:00Z`).getUTCDay()) && Math.abs(p.value - last.value) >= 0.01) { s.push(p); n++; }
+    else if (p.period > last.period && newSession && p.period === spx!.period) { s.push(p); n++; }
   }
   return n;
 }
