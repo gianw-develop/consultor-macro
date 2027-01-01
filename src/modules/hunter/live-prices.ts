@@ -31,7 +31,7 @@ export async function livePrices(budgetMs = 2500): Promise<Record<string, Point>
   } catch { return null; }
 }
 
-/** Pone el precio en vivo como dato de su día: sustituye el de hoy si ya existe o lo añade si es más reciente. */
+/** Pone el precio en vivo como dato de su día: sustituye el de hoy si ya existe o lo añade si es una sesión nueva. */
 export function applyLive(series: Record<string, Point[]>, live: Record<string, Point>): number {
   let n = 0;
   for (const [serie, p] of Object.entries(live)) {
@@ -39,7 +39,8 @@ export function applyLive(series: Record<string, Point[]>, live: Record<string, 
     if (!s?.length) continue;
     const last = s[s.length - 1];
     if (p.period === last.period) { s[s.length - 1] = p; n++; }
-    else if (p.period > last.period) { s.push(p); n++; }
+    // Día nuevo solo si hubo sesión: ni fin de semana ni festivo (con la bolsa cerrada el precio repite el último cierre).
+    else if (p.period > last.period && ![0, 6].includes(new Date(`${p.period}T12:00:00Z`).getUTCDay()) && p.value !== last.value) { s.push(p); n++; }
   }
   return n;
 }
