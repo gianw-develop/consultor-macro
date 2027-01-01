@@ -40,7 +40,7 @@ export function applyLive(series: Record<string, Point[]>, live: Record<string, 
     const last = s[s.length - 1];
     if (p.period === last.period) { s[s.length - 1] = p; n++; }
     // Día nuevo solo si hubo sesión: ni fin de semana ni festivo (con la bolsa cerrada el precio repite el último cierre).
-    else if (p.period > last.period && ![0, 6].includes(new Date(`${p.period}T12:00:00Z`).getUTCDay()) && p.value !== last.value) { s.push(p); n++; }
+    else if (p.period > last.period && ![0, 6].includes(new Date(`${p.period}T12:00:00Z`).getUTCDay()) && Math.abs(p.value - last.value) >= 0.01) { s.push(p); n++; }
   }
   return n;
 }
